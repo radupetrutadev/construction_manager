@@ -98,6 +98,15 @@ export function Tasks({ c, all = false }: { c: Context; all?: boolean }) {
 function Chart({ rows }: { rows: ReturnType<typeof ledger> }) {
   const [months, set] = useState(6)
   const [hover, setHover] = useState<number>()
+  if (!rows.length)
+    return (
+      <Panel title="Evoluție financiară">
+        <div className="empty">
+          <Wallet />
+          Graficul va apărea după prima încasare sau cheltuială.
+        </div>
+      </Panel>
+    )
   const data = series(rows, months)
   const max = Math.max(1, ...data.flatMap((r) => [r.income, r.expense]))
   const scale = Math.pow(10, Math.floor(Math.log10(max / 4)))
@@ -210,7 +219,12 @@ export function Summary({ c }: { c: Context }) {
       value: active.length,
       icon: Building2,
       tone: 'blue',
-      note: 'Din ' + d.projects.length + ' șantiere în total',
+      note:
+        d.projects.length === 0
+          ? 'Niciun șantier adăugat'
+          : d.projects.length === 1
+            ? 'Un șantier în total'
+            : 'Din ' + d.projects.length + ' șantiere în total',
       run: () => go('projects'),
     },
     {

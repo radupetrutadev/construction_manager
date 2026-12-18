@@ -254,15 +254,6 @@ kbd {
   border-radius: 4px;
   background: white;
 }
-.demo {
-  background: #e8f7f0;
-  color: #107958;
-  padding: 6px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  gap: 6px;
-}
-.demo i,
 .bell i,
 .tag:before {
   display: block;

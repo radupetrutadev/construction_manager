@@ -2,13 +2,10 @@
 import { createServer } from 'vite'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-// Force the local demo even when real credentials are configured.
+import { mockSupabase, testConfig } from './supabase.mjs'
 const server = await createServer({
   server: { host: '127.0.0.1', port: 5195 },
-  define: {
-    'import.meta.env.VITE_SUPABASE_URL': '""',
-    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': '""',
-  },
+  define: testConfig,
 })
 let browser
 try {
@@ -40,13 +37,18 @@ try {
       else await field.fill(value)
     }
   }
+  const { onboard } = await mockSupabase(page)
   await page.goto(server.resolvedUrls.local[0])
+  await onboard()
   await page.getByRole('heading', { name: 'Panou general' }).waitFor()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: 'test-results/dashboard.png' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: 'test-results/mobile.png', animations: 'disabled' })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await click('Adaugă primul șantier')
+  await fill({ name: 'Depozit', budget: '50000', location: 'Cluj', lead: 'Dana' })
+  await submit()
   await click('Meniu')
   await nav('Aprovizionare')
   await click('Cerere nouă')
@@ -55,6 +57,9 @@ try {
   await click('Pietriș test')
   await click('Aprobă cererea')
   await submit('Aprobă')
+  await click('Furnizor nou')
+  await fill({ name: 'Furnizor test' })
+  await submit()
   await click('Adaugă ofertă')
   await fill({ supplier_id: 1, price: '15' })
   await submit()
@@ -109,7 +114,7 @@ try {
     await page.getByRole('heading', { name, exact: true }).waitFor()
   }
   assert.deepEqual(errors, [])
-  console.log('Demo browser workflow passed')
+  console.log('Authenticated browser workflow passed')
 } finally {
   await browser?.close()
   await server.close()

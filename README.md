@@ -4,7 +4,7 @@ Romanian construction management MVP. Built with React, TypeScript, Vite and Sup
 
 ## Run locally
 
-Use Node 22.12+ or a current LTS release and npm. The Windows commands below use PowerShell.
+Use Node 22.12+ or a current LTS release and npm. Configure the Supabase URL and publishable key in `.env.local` as described below before starting Vite. The Windows commands below use PowerShell.
 
 ```powershell
 Set-Location D:\Claude\construction_manager
@@ -12,7 +12,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite. With both Supabase variables empty the app opens in **Mod demo**. All data is fictional. Changes persist in this browser under the localStorage key `structura.demo.1`. To restart with fresh fixtures remove just that key and refresh. Demo changes are never uploaded to Supabase. Use test data only. Local demo uploads are limited to 1 MB per file and the browser's overall storage quota.
+Open the local URL printed by Vite and sign in. Users without a company can create one or wait for an administrator to add them. New companies start with an empty dashboard. The app requires Supabase for all company data and file storage. Missing configuration blocks access to the workspace.
 
 ## Connect a new Supabase project
 
@@ -28,7 +28,7 @@ VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
-All VITE variables are public browser configuration. Keep secrets and service-role keys out of this project. Restart Vite after any change. For deployment, configure the same variables before building. Serve `dist/` over HTTPS. Navigation uses URL hashes.
+All VITE variables are public browser configuration. Keep secrets and service-role keys out of this project. Restart Vite after any change. In Vercel, set both variables for the Production environment and redeploy after changing them. Serve `dist/` over HTTPS. Navigation uses URL hashes.
 
 5. Create and confirm the owner's account, sign in, and create the company. The first user becomes administrator. Add a site, then test a purchase and a document download.
 6. Each teammate signs up and confirms their own email. They can wait at the company screen. The administrator opens **Setări → Membru**, enters the confirmed email and selects the role. The teammate refreshes the page. A user with multiple memberships can switch company in Settings.
@@ -62,6 +62,6 @@ npx.cmd playwright install chromium
 npm.cmd run test:browser
 ```
 
-The database test runs both migrations in disposable PGlite with local stand-ins for Supabase Auth and Storage. The browser tests start their own Vite servers, pin the demo or a simulated Supabase endpoint, and write screenshots to ignored `test-results/`. Set `CHROMIUM_PATH` to use an existing compatible browser. The suite does not connect to hosted Supabase.
+The database test runs both migrations in disposable PGlite with local stand-ins for Supabase Auth and Storage. The browser tests start their own Vite servers, check missing configuration and exercise signed-in workflows against a simulated Supabase endpoint. Screenshots go to the ignored `test-results/` directory. Set `CHROMIUM_PATH` to use an existing compatible browser. The suite does not connect to hosted Supabase.
 
-Source modules are under `src/`. See `model.ts` for data shapes and demo fixtures, `store.ts` for persistence, and `main.tsx` for session handling and navigation.
+Source modules are under `src/`. See `model.ts` for data shapes and calculations, `store.ts` for persistence, and `main.tsx` for session handling and navigation.

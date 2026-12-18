@@ -20,7 +20,7 @@ import {
   type Page,
   type Save,
 } from './ui'
-import { db, download, friendly, upload } from './store'
+import { download, friendly, upload } from './store'
 import { Sites, Summary } from './Dashboard'
 import type { Data } from './model'
 
@@ -182,7 +182,7 @@ export function creator(d: Data, org: string, open: Open, save: Save) {
             {
               key: 'file',
               type: 'file',
-              label: 'PDF, PNG sau JPEG · max. ' + (db ? 5 : 1) + ' MB',
+              label: 'PDF, PNG sau JPEG · max. 5 MB',
             },
           ],
           action: async (v, file) =>

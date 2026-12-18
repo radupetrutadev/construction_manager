@@ -27,8 +27,8 @@ import {
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { type Data, type Org, type Member, initial, demoOrg, demoUser } from './model'
-import { db, configurationError, read, members, organizations, save, friendly } from './store'
+import { type Data, type Org, type Member, initial } from './model'
+import { client, configured, read, members, organizations, save, friendly } from './store'
 import {
   Modal,
   Logo,
@@ -86,8 +86,8 @@ function Login() {
           }
           try {
             const { error } = signup
-              ? await db!.auth.signUp(credentials)
-              : await db!.auth.signInWithPassword(credentials)
+              ? await client().auth.signUp(credentials)
+              : await client().auth.signInWithPassword(credentials)
             if (error) throw error
             if (signup) say('Verifică mesajul de confirmare din e-mail.')
           } catch (err) {
@@ -99,11 +99,17 @@ function Login() {
       >
         <label>
           E-mail
-          <input name="email" type="email" required />
+          <input name="email" type="email" autoComplete="email" required />
         </label>
         <label>
           Parolă
-          <input name="password" type="password" required minLength={8} />
+          <input
+            name="password"
+            type="password"
+            autoComplete={signup ? 'new-password' : 'current-password'}
+            required
+            minLength={8}
+          />
         </label>
         {msg && <p role="status">{msg}</p>}
         <button className="primary" disabled={busy}>
@@ -123,32 +129,36 @@ function Login() {
     </Gate>
   )
 }
-const logout = () => db?.auth.signOut()
+const logout = () => client().auth.signOut()
 function App() {
-  const [user, set] = useState<string | null | undefined>(db ? undefined : 'demo')
+  const [user, set] = useState<string | null>()
   useEffect(() => {
-    if (!db) return
-    const { data } = db.auth.onAuthStateChange((_, session) => set(session?.user.id ?? null))
+    if (!configured) return
+    const { data } = client().auth.onAuthStateChange((_, session) => set(session?.user.id ?? null))
     return () => data.subscription.unsubscribe()
   }, [])
-  if (configurationError)
+  if (!configured)
     return (
       <Gate>
-        <p role="alert">{configurationError}</p>
+        <h1>Serviciul este indisponibil</h1>
+        <p role="alert">
+          {import.meta.env.DEV
+            ? 'Verifică VITE_SUPABASE_URL și VITE_SUPABASE_PUBLISHABLE_KEY în .env.local și repornește Vite.'
+            : 'Autentificarea nu este disponibilă momentan. Contactează administratorul aplicației.'}
+        </p>
       </Gate>
     )
   if (user === undefined) return <Gate>Se încarcă…</Gate>
   return user ? <Company key={user} user={user} /> : <Login />
 }
 function Company({ user }: { user: string }) {
-  const [orgs, set] = useState<Org[] | null>(db ? null : [demoOrg])
+  const [orgs, set] = useState<Org[] | null>(null)
   const [chosen, choose] = useState(localStorage.getItem('structura.org.' + user))
   const [error, say] = useState('')
   useEffect(() => {
-    if (db)
-      organizations()
-        .then(set)
-        .catch((e) => say(friendly(e)))
+    organizations()
+      .then(set)
+      .catch((e) => say(friendly(e)))
   }, [])
   if (!orgs)
     return (
@@ -176,7 +186,7 @@ function Company({ user }: { user: string }) {
           onSubmit={async (e) => {
             e.preventDefault()
             const company_name = String(new FormData(e.currentTarget).get('name'))
-            const { error } = await db!.rpc('create_company', { company_name })
+            const { error } = await client().rpc('create_company', { company_name })
             if (error) say(friendly(error))
             else location.reload()
           }}
@@ -214,7 +224,7 @@ function Loader(props: Tenant) {
     [team, group] = useState<Member[]>([])
   const [error, say] = useState('')
   useEffect(() => {
-    Promise.all([read(props.org.id), db ? members(props.org.id) : [demoUser]])
+    Promise.all([read(props.org.id), members(props.org.id)])
       .then(([d, m]) => {
         group(m)
         set(d)
@@ -362,7 +372,7 @@ function Workspace({
         ),
       ],
       action: async (v) => {
-        const { error } = await db!.rpc('manage_member', {
+        const { error } = await client().rpc('manage_member', {
           org: org.id,
           address: m?.email || v.address,
           new_role: v.new_role,
@@ -376,19 +386,13 @@ function Workspace({
       <Panel
         title={org.name}
         action={
-          db && (
-            <button className="secondary" onClick={logout}>
-              <LogOut />
-              Ieși din cont
-            </button>
-          )
+          <button className="secondary" onClick={logout}>
+            <LogOut />
+            Ieși din cont
+          </button>
         }
       >
-        <div className="pad">
-          {db
-            ? 'Supabase · ' + me.email
-            : 'Mod demonstrativ. Datele fictive și modificările sunt păstrate doar în acest browser. Folosește exclusiv date de test.'}
-        </div>
+        <div className="pad">{me.email}</div>
         {orgs.length > 1 && (
           <div className="pad">
             <select aria-label="Companie" value={org.id} onChange={(e) => change(e.target.value)}>
@@ -403,7 +407,7 @@ function Workspace({
       </Panel>
       <Panel
         title="Acces în companie"
-        action={db && me.role === 'admin' && <Add label="Membru" run={() => manage()} />}
+        action={me.role === 'admin' && <Add label="Membru" run={() => manage()} />}
       >
         <Table
           cols={['E-mail', 'Rol', '']}
@@ -495,12 +499,6 @@ function Workspace({
             <kbd>Ctrl K</kbd>
           </button>
           <div className="spacer" />
-          {!db && (
-            <button className="demo" onClick={() => go('settings')}>
-              <i />
-              Mod demo
-            </button>
-          )}
           <button
             className="icon bell"
             aria-label="Notificări"
