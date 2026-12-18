@@ -1,5 +1,8 @@
 ﻿import { Changes } from './Changes'
 import { useState } from 'react'
+import { BudgetOverview, ProjectBudget } from './Budget'
+import { ProjectTasks } from './SiteTasks'
+import { taskKind, taskStatus } from './planning'
 import { Download, Search } from 'lucide-react'
 import { date, fmt, ledger, money, shortDate, statuses, totals } from './model'
 import {
@@ -195,7 +198,7 @@ export function Projects(c: Context) {
   const { d, go, write, save, open, create } = c
   const p = d.projects.find((p) => p.id === c.arg)
   if (!p) return <Sites c={c} />
-  const { income, expense } = totals(ledger(d).filter((r) => r.project_id === p.id))
+  const { income } = totals(ledger(d).filter((r) => r.project_id === p.id))
   return (
     <>
       <button className="link" onClick={() => go('projects')}>
@@ -225,12 +228,11 @@ export function Projects(c: Context) {
           ['Responsabil', p.lead],
           ['Termen', shortDate(p.deadline)],
           ['Progres', <Progress p={p} />],
-          ['Buget', money(p.budget)],
-          ['Cheltuieli', money(expense)],
-          ['Buget rămas', money(p.budget - expense)],
           ['Încasări', money(income)],
         ])}
       </Panel>
+      <ProjectBudget c={c} site={p.id} />
+      <ProjectTasks c={c} site={p.id} />
       <Panel
         title="Aprovizionare"
         action={write && <Add label="Cerere nouă" run={() => create('purchases', p.id)} />}
@@ -287,7 +289,18 @@ export function Finance(c: Context) {
   ])
   return (
     <>
-      <Summary c={c} />
+      {!id && <Summary c={c} />}
+      <div className="actions">
+        <select value={id} onChange={(e) => set(e.target.value)} aria-label="Filtru șantier">
+          <option value="">Toate șantierele</option>
+          {c.d.projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <BudgetOverview c={c} site={id} />
       <Panel
         title="Registru financiar"
         action={
@@ -298,14 +311,6 @@ export function Finance(c: Context) {
         }
       >
         <div className="filters">
-          <select value={id} onChange={(e) => set(e.target.value)} aria-label="Filtru șantier">
-            <option value="">Toate șantierele</option>
-            {c.d.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
           <span>
             Încasări <b>{money(income)}</b>
           </span>
@@ -436,6 +441,15 @@ export function Finder({ c }: { c: Context }) {
   const items: [string, string, Page, string?][] = []
   for (const p of d.projects)
     items.push([p.name, 'Șantier · ' + p.location + ' · ' + p.lead, 'projects', p.id])
+  for (const t of d.site_tasks)
+    items.push([
+      t.name,
+      [taskKind[t.kind], site(t.project_id), t.area, t.assignee, taskStatus[t.status]]
+        .filter(Boolean)
+        .join(' · '),
+      'tasks',
+      t.id,
+    ])
   for (const p of d.purchases)
     items.push([
       p.name,
@@ -480,12 +494,14 @@ export function Finder({ c }: { c: Context }) {
 }
 export function Assistant(c: Context) {
   const [question, set] = useState('budget')
-  const rows = ledger(c.d)
   const answers: Record<string, string[][]> = {
-    budget: c.d.projects.map((p) => [
-      p.name,
-      money(p.budget - totals(rows.filter((r) => r.project_id === p.id)).expense),
-    ]),
+    budget: c.d.projects.map((p) => {
+      const b = c.budgets.get(p.id)!
+      return [p.name, b.missingPrice ? 'Preț lipsă' : money(b.remaining / 100)]
+    }),
+    delays: c.d.site_tasks
+      .filter((t) => c.risks.get(t.id))
+      .map((t) => [t.name + ' · ' + c.site(t.project_id) + ' · ' + t.assignee, c.risks.get(t.id)!]),
     bills: c.d.purchases
       .filter((p) => p.status === 'invoiced')
       .map((p) => [
@@ -504,7 +520,8 @@ export function Assistant(c: Context) {
       <div className="pad">
         <p>Răspunsuri calculate direct din înregistrările companiei.</p>
         <select aria-label="Întrebare" value={question} onChange={(e) => set(e.target.value)}>
-          <option value="budget">Ce buget mai avem pe fiecare șantier?</option>
+          <option value="budget">Ce buget rămâne după comenzi?</option>
+          <option value="delays">Ce sarcini au materiale în risc?</option>
           <option value="bills">Ce facturi de achiziții sunt neachitate?</option>
           <option value="supplies">Unde avem materiale disponibile?</option>
         </select>

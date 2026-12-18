@@ -35,6 +35,7 @@ grant select,insert on storage.objects to authenticated;
       '',
     ),
   )
+  await db.exec(await readFile('supabase/migrations/20261218000000_site_tasks.sql', 'utf8'))
   await db.exec('set role authenticated')
   const login = (id) => db.exec("set app.uid='" + id + "'")
   await login(owner)
@@ -91,8 +92,45 @@ grant select,insert on storage.objects to authenticated;
   await sql(
     `insert into documents(id,company_id,project_id,name,path) values('${doc}','${org}','${project}','File','${org}/${doc}')`,
   )
+  const second = (
+    await one(`insert into projects(company_id,name,location,lead,budget,deadline)
+    values('${org}','B','B','C',10,current_date) returning id`)
+  ).id
+  const taskSQL = (site, material, file) => `insert into site_tasks
+    (company_id,project_id,name,kind,assignee,deadline,priority,purchase_id,document_id)
+    values('${org}','${site}','Fix tiles','defect','Ana',current_date,'urgent',${material},${file}) returning *`
+  await assert.rejects(sql(taskSQL(second, "'" + purchase + "'", 'null')), /foreign key/)
+  await assert.rejects(sql(taskSQL(second, 'null', "'" + doc + "'")), /foreign key/)
+  const task = await one(taskSQL(project, "'" + purchase + "'", "'" + doc + "'"))
+  assert.equal(task.status, 'open')
+  const edit = (patch, version) =>
+    sql(`update site_tasks set ${patch} where id='${task.id}' and version=${version} returning *`)
+  await assert.rejects(edit("status='closed'", 0), /invalidă/)
+  await assert.rejects(edit('version=12', 0), /permission denied/)
+  await assert.rejects(edit("project_id='" + second + "'", 0), /permission denied/)
+  await assert.rejects(edit("status='working',name='changed'", 0), /separat/)
+  assert.equal((await edit("assignee='Team 2'", 0))[0].version, 1)
+  assert.deepEqual(await edit("assignee='stale'", 0), [])
+  await edit("status='working'", 1)
+  await assert.rejects(edit("status='review',note='  '", 2), /notă/)
+  await edit("status='review',note='Tiles fitted'", 2)
+  await assert.rejects(edit("status='working'", 3), /notă/)
+  await edit("status='working',note='Uneven'", 3)
+  await edit("status='review',note='Corrected'", 4)
+  await edit("status='closed'", 5)
+  await assert.rejects(edit("area='Floor 1'", 6), /Redeschide/)
+  await edit("status='working',note='Recheck'", 6)
+  const events = await sql('select * from task_events order by version')
+  assert.equal(events.length, 8)
+  assert.equal(events[0].actor, owner)
+  assert.equal(events[4].snapshot.note, 'Uneven')
+  await assert.rejects(sql('delete from task_events'), /permission denied/)
+  await assert.rejects(sql('insert into task_events default values'), /permission denied/)
   await sql(`select manage_member('${org}','viewer@test.com','viewer')`)
   await login(viewer)
+  assert.equal((await sql('select * from task_events')).length, 8)
+  assert.deepEqual(await edit("status='review',note='No'", 7), [])
+  await assert.rejects(sql(taskSQL(project, 'null', 'null')), /row-level/)
   assert.equal((await sql('select * from storage.objects')).length, 1)
   assert.equal((await sql('update projects set progress=55 returning id')).length, 0)
   await assert.rejects(
@@ -103,6 +141,8 @@ grant select,insert on storage.objects to authenticated;
   await login(outsider)
   const other = (await one("select create_company('Other') as id")).id
   for (const table of [
+    'site_tasks',
+    'task_events',
     'storage.objects',
     'projects',
     'changes',
@@ -123,7 +163,14 @@ grant select,insert on storage.objects to authenticated;
     /row-level/,
   )
   await login(owner)
+  await sql(`select manage_member('${org}','viewer@test.com','manager')`)
+  await login(viewer)
+  assert.equal((await edit("status='review',note='Verified on site'", 7))[0].version, 8)
+  assert.equal((await one('select actor from task_events where version=8')).actor, viewer)
+  await login(owner)
   await sql(`select manage_member('${org}','viewer@test.com','remove')`)
   await login(viewer)
   assert.deepEqual(await sql('select * from projects'), [])
+  assert.deepEqual(await sql('select * from task_events'), [])
+  assert.deepEqual(await sql('select * from site_tasks'), [])
 })

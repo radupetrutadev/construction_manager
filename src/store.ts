@@ -1,5 +1,14 @@
 ﻿import { createClient } from '@supabase/supabase-js'
-import { empty, type Data, type Key, type Tables, type Org, type Member } from './model.ts'
+import {
+  empty,
+  type Data,
+  type Key,
+  type Tables,
+  type Org,
+  type Member,
+  type SiteTask,
+  type TaskEvent,
+} from './model.ts'
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 const db =
@@ -34,6 +43,17 @@ export async function members(org: string) {
   const { data, error } = await client().from('members').select('*').eq('company_id', org)
   if (error) throw error
   return data as Member[]
+}
+export async function taskHistory(task: SiteTask) {
+  const { data, error } = await client()
+    .from('task_events')
+    .select('version,actor,created_at,snapshot')
+    .eq('company_id', task.company_id)
+    .eq('task_id', task.id)
+    .order('version', { ascending: false })
+    .limit(100)
+  if (error) throw error
+  return data as TaskEvent[]
 }
 export async function read(org: string): Promise<Data> {
   const db = client()
@@ -75,9 +95,9 @@ export async function save<K extends Key>(
         .eq('company_id', org)
         .eq('id', id)
     : db.from(table).insert({ ...values, company_id: org })
-  if (id && table === 'purchases') {
-    const old = d.purchases.find((p) => p.id === id)
-    if (!old) throw Error('Cererea nu mai este disponibilă. Reîncarcă pagina.')
+  if (id && (table === 'purchases' || table === 'site_tasks')) {
+    const old = (table === 'purchases' ? d.purchases : d.site_tasks).find((p) => p.id === id)
+    if (!old) throw Error('Înregistrarea nu mai este disponibilă. Reîncarcă pagina.')
     query = query.eq('version', old.version)
   }
   const { data, error } = await query.select().single()

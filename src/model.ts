@@ -42,8 +42,29 @@ export type Purchase = Row & {
   review?: string
 }
 type SiteRow = Row & { project_id: string }
+export type SiteTask = SiteRow & {
+  name: string
+  kind: 'task' | 'defect'
+  priority: 'normal' | 'urgent'
+  assignee: string
+  area: string
+  deadline: string
+  details: string
+  purchase_id: string | null
+  document_id: string | null
+  status: 'open' | 'working' | 'review' | 'closed'
+  note: string
+  version: number
+}
+export type TaskEvent = {
+  version: number
+  actor: string
+  created_at: string
+  snapshot: SiteTask
+}
 export type Tables = {
   projects: Project
+  site_tasks: SiteTask
   changes: SiteRow & {
     name: string
     amount: number
@@ -66,6 +87,7 @@ export type Key = keyof Tables
 export type Data = { [K in Key]: Tables[K][] }
 export const empty = (): Data => ({
   projects: [],
+  site_tasks: [],
   changes: [],
   reports: [],
   purchases: [],
@@ -110,6 +132,9 @@ export function mismatch(p: Purchase, d: Data) {
       p.billed_price !== d.quotes.find((q) => q.id === p.quote_id)?.price)
   )
 }
+// Quantities have three decimals and unit prices have two. Round once per line.
+export const lineBani = (quantity: number, price: number) =>
+  Math.round((Math.round(quantity * 1000) * Math.round(price * 100)) / 1000)
 export function ledger(d: Data) {
   return [
     ...d.entries,
@@ -119,7 +144,7 @@ export function ledger(d: Data) {
         ...p,
         kind: 'expense' as const,
         day: p.billed_date!,
-        amount: Math.round(p.billed_qty! * p.billed_price! * 100) / 100,
+        amount: lineBani(p.billed_qty!, p.billed_price!) / 100,
         name: p.name + ' · ' + p.invoice,
       })),
   ].sort((a, b) => b.day.localeCompare(a.day))

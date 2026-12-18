@@ -9,7 +9,7 @@ export const testConfig = {
 export async function mockSupabase(page) {
   const user = { id: crypto.randomUUID(), email: 'owner@example.com' }
   const org = { id: crypto.randomUUID(), name: 'Fixture Company' }
-  const tables = { companies: [], members: [], purchase_history: [] }
+  const tables = { companies: [], members: [], purchase_history: [], task_events: [] }
   await page.route('https://fixture.invalid/**', async (route) => {
     const req = route.request()
     const { pathname, searchParams } = new URL(req.url())
@@ -47,20 +47,33 @@ export async function mockSupabase(page) {
       assert.equal(body.company_id, org.id)
       row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...body }
       if (table === 'changes') row.status = 'proposed'
+      if (table === 'site_tasks') Object.assign(row, { status: 'open', version: 0, note: '' })
       if (table === 'purchases') Object.assign(row, { version: 0, consumed: 0 })
       rows.unshift(row)
     } else {
       assert.equal(req.method(), 'PATCH')
+      if (table === 'site_tasks') assert.ok(searchParams.has('version'))
       row = rows.find(matches)
+      if (!row)
+        return route.fulfill({ status: 406, json: { code: 'PGRST116', message: 'Stale update' } })
       assert.ok(row)
       Object.assign(row, body)
-      if (table === 'purchases') row.version++
+      if (table === 'purchases' || table === 'site_tasks') row.version++
     }
     if (table === 'purchases')
       tables.purchase_history.unshift({
         id: crypto.randomUUID(),
         company_id: org.id,
         purchase_id: row.id,
+        created_at: new Date().toISOString(),
+        snapshot: { ...row },
+      })
+    if (table === 'site_tasks')
+      tables.task_events.unshift({
+        company_id: org.id,
+        task_id: row.id,
+        actor: user.id,
+        version: row.version,
         created_at: new Date().toISOString(),
         snapshot: { ...row },
       })

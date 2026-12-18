@@ -10,7 +10,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCheck,
+  ListChecks,
 } from 'lucide-react'
+import { byDeadline } from './planning'
 import {
   date,
   fmt,
@@ -61,7 +63,43 @@ export function tasks(c: Context) {
       tone: 'orange',
       run: () => go('projects', item.project_id),
     })
-  return todo
+  for (const p of d.projects) {
+    const b = c.budgets.get(p.id)!
+    if (b.remaining < 0 && !b.missingPrice)
+      todo.push({
+        title: 'Buget depășit cu ' + money(-b.remaining / 100),
+        sub: p.name + ' · inclusiv comenzi nefacturate',
+        icon: Wallet,
+        tone: 'red',
+        run: () => go('projects', p.id),
+      })
+  }
+  const work = d.site_tasks
+    .filter(
+      (t) =>
+        t.status !== 'closed' &&
+        (t.status === 'review' ||
+          t.deadline <= date() ||
+          t.priority === 'urgent' ||
+          c.risks.get(t.id)),
+    )
+    .sort(byDeadline)
+    .map((t) => ({
+      title:
+        t.status === 'review'
+          ? 'De verificat'
+          : c.risks.get(t.id) ||
+            (t.deadline < date()
+              ? 'Sarcină întârziată'
+              : t.deadline === date()
+                ? 'Termen astăzi'
+                : 'Sarcină urgentă'),
+      sub: [t.name, c.site(t.project_id), t.assignee].join(' · '),
+      icon: ListChecks,
+      tone: t.status === 'review' ? 'purple' : t.deadline < date() ? 'red' : 'orange',
+      run: () => go('tasks', t.id),
+    }))
+  return [...work, ...todo]
 }
 export function Tasks({ c, all = false }: { c: Context; all?: boolean }) {
   const items = tasks(c)
@@ -300,7 +338,6 @@ function Building({ p }: { p: Project }) {
 }
 export function Sites({ c, compact = false }: { c: Context; compact?: boolean }) {
   const { d, go, write, create } = c
-  const rows = ledger(d)
   const list = compact ? d.projects.filter((p) => p.progress < 100).slice(0, 5) : d.projects
   return (
     <Panel
@@ -321,7 +358,7 @@ export function Sites({ c, compact = false }: { c: Context; compact?: boolean })
         cols={['Șantier', 'Responsabil', 'Progres', 'Buget', 'Termen', 'Stare', '']}
         rows={list.map((p) => {
           const overdue = p.deadline < date() && p.progress < 100
-          const over = totals(rows.filter((r) => r.project_id === p.id)).expense > p.budget
+          const over = c.budgets.get(p.id)!.remaining < 0
           return [
             <button className="plain name" onClick={() => go('projects', p.id)}>
               <Building p={p} />

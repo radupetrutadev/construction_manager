@@ -1,6 +1,6 @@
 ﻿import { chromium } from 'playwright'
 import { createServer } from 'vite'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { mockSupabase, testConfig } from './supabase.mjs'
 const server = await createServer({
@@ -18,8 +18,10 @@ try {
     errors.push(err)
     console.error(err.message)
   })
+  let simulatingConflict = false
   page.on('console', (m) => {
-    if (m.type() === 'error') console.error(m.text().slice(0, 200))
+    if (m.type() === 'error' && !(simulatingConflict && m.text().includes('406')))
+      console.error(m.text().slice(0, 200))
   })
   page.setDefaultTimeout(4500)
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -37,7 +39,7 @@ try {
       else await field.fill(value)
     }
   }
-  const { onboard } = await mockSupabase(page)
+  const { onboard, tables } = await mockSupabase(page)
   await page.goto(server.resolvedUrls.local[0])
   await onboard()
   await page.getByRole('heading', { name: 'Panou general' }).waitFor()
@@ -47,7 +49,7 @@ try {
   await page.screenshot({ path: 'test-results/mobile.png', animations: 'disabled' })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await click('Adaugă primul șantier')
-  await fill({ name: 'Depozit', budget: '50000', location: 'Cluj', lead: 'Dana' })
+  await fill({ name: 'Depozit', budget: '140', location: 'Cluj', lead: 'Dana' })
   await submit()
   await click('Meniu')
   await nav('Aprovizionare')
@@ -63,11 +65,33 @@ try {
   await click('Adaugă ofertă')
   await fill({ supplier_id: 1, price: '15' })
   await submit()
+  await page.getByText('Depășire cu 10 lei').waitFor()
   await click('Selectează oferta')
+  await modal.getByText(/Depășire cu 10 lei/).waitFor()
   await submit('Comandă')
+  await click('Meniu')
+  await nav('Sarcini')
+  await click('Sarcină nouă')
+  await fill({
+    name: 'Refacere alee',
+    kind: 1,
+    priority: 1,
+    assignee: 'Echipa A',
+    area: 'Intrare',
+    details: 'Verifică panta',
+    purchase_id: 1,
+  })
+  assert.equal(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  await submit()
+  await button('Recepție neconfirmată').waitFor()
+  await page.screenshot({ path: 'test-results/tasks-mobile.png', fullPage: true })
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await click('Recepție neconfirmată')
+  await page.getByRole('heading', { name: 'Sarcini dependente' }).waitFor()
   await click('Înregistrează recepția')
   await fill({ received: '9' })
   await submit()
+  await page.getByText('Recepționat 9 din 10 tone').waitFor()
   await click('Adaugă factura')
   await fill({ invoice: 'AB-999', billed_qty: '10' })
   await submit()
@@ -85,6 +109,8 @@ try {
   await page.getByText('6 tone', { exact: true }).waitFor()
   await nav('Financiar')
   await page.getByText('Pietriș test · AB-999').waitFor()
+  await page.getByText('-10 lei', { exact: true }).waitFor()
+  await page.screenshot({ path: 'test-results/budgets.png', fullPage: true })
   await nav('Panou general')
   await click('Adaugă')
   await click('Șantier nou')
@@ -109,6 +135,91 @@ try {
   await fill({ invoice: 'F-21' })
   await submit()
   await page.getByText('F-21').waitFor()
+  await click('Cerere nouă')
+  await fill({ name: 'Pietriș test', quantity: '20', unit: 'tone' })
+  await submit()
+  await click('Pietriș test')
+  await click('Aprobă cererea')
+  await submit('Aprobă')
+  await page
+    .getByText(/Preț maxim în buget/)
+    .getByText('2.000 lei / tone')
+    .waitFor()
+  await click('Adaugă ofertă')
+  await fill({ supplier_id: 1, price: '18' })
+  await submit()
+  await page.getByText('60 lei peste medie').waitFor()
+  await page.getByText(/Preț mediu facturat/).click()
+  await page.getByRole('button', { name: /AB-999/ }).waitFor()
+  await page.screenshot({ path: 'test-results/price-history.png', fullPage: true })
+  await nav('Șantiere')
+  await page.getByRole('button', { name: /Șantier test.*Iași/ }).click()
+  await click('Sarcină nouă')
+  assert.equal(await modal.locator('select[name="purchase_id"] option').count(), 2)
+  assert.equal(
+    await modal.locator('select[name="purchase_id"] option').nth(1).getAttribute('value'),
+    tables.purchases[0].id,
+  )
+  await fill({ name: 'Montaj ferestre', assignee: 'Echipa B', deadline: '2024-01-02' })
+  await submit()
+  await nav('Sarcini')
+  await button('Montaj ferestre').waitFor()
+  await page.screenshot({ path: 'test-results/tasks.png', fullPage: true })
+  await click('Întârziate 1')
+  assert.equal(await button('Refacere alee').count(), 0)
+  await click('Risc materiale 1')
+  await button('Refacere alee').waitFor()
+  await page.emulateMedia({ media: 'print' })
+  const report = await page.locator('body').innerText()
+  assert.match(report, /Refacere alee/)
+  assert.doesNotMatch(report, /Montaj ferestre|owner@example|Financiar/)
+  await page.pdf({ path: 'test-results/tasks.pdf', format: 'A4' })
+  await page.emulateMedia({ media: 'screen' })
+  const download = page.waitForEvent('download')
+  await click('Export CSV')
+  const csv = await readFile(await (await download).path(), 'utf8')
+  assert.match(csv, /Refacere alee/)
+  assert.doesNotMatch(csv, /Montaj ferestre/)
+  await click('Refacere alee')
+  await click('Modifică sarcina')
+  await fill({ assignee: 'Mihai' })
+  await submit()
+  await click('Începe lucrul')
+  await submit('Începe lucrul')
+  await click('Trimite la verificare')
+  await fill({ note: 'Reparat' })
+  await submit('Trimite la verificare')
+  await click('Redeschide')
+  await fill({ note: 'Corectați panta' })
+  await submit('Redeschide')
+  await click('Trimite la verificare')
+  await fill({ note: 'Panta corectată' })
+  await submit('Trimite la verificare')
+  await click('Verifică și închide')
+  await submit('Verifică și închide')
+  await page.reload()
+  await page.getByText('Închisă', { exact: true }).waitFor()
+  await page.locator('.task-event').first().waitFor()
+  assert.equal(await page.locator('.task-event').count(), 7)
+  await page.screenshot({ path: 'test-results/history.png', fullPage: true })
+  await nav('Panou general')
+  await page.getByText('Sarcină întârziată').waitFor()
+  await page.getByText('Buget depășit cu 10 lei').waitFor()
+  await nav('Sarcini')
+  await click('Montaj ferestre')
+  tables.site_tasks[0].version++
+  simulatingConflict = true
+  await click('Începe lucrul')
+  await modal.getByRole('button', { name: 'Începe lucrul' }).click()
+  await modal.getByText(/Datele s-au modificat/).waitFor()
+  simulatingConflict = false
+  await click('Anulează')
+  tables.members[0].role = 'viewer'
+  await page.reload()
+  await page.getByRole('heading', { name: 'Montaj ferestre' }).waitFor()
+  assert.equal(await button('Începe lucrul').count(), 0)
+  await nav('Sarcini')
+  assert.equal(await button('Sarcină nouă').count(), 0)
   for (const name of ['Personal', 'Utilaje', 'Documente', 'Rapoarte', 'Asistent', 'Setări']) {
     await nav(name)
     await page.getByRole('heading', { name, exact: true }).waitFor()

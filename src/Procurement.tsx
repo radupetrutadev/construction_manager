@@ -5,10 +5,13 @@ import {
   shortDate,
   money,
   mismatch,
+  lineBani,
   statuses,
   type Purchase,
   type Status,
 } from './model'
+import { OrderImpact } from './Budget'
+import { priceHistory } from './planning'
 import {
   Add,
   Panel,
@@ -94,10 +97,14 @@ export function Procurement(c: Context) {
     )
   const quotes = d.quotes.filter((q) => q.purchase_id === p.id).sort((a, b) => a.price - b.price)
   const chosen = quotes.find((q) => q.id === p.quote_id)
+  const budget = c.budgets.get(p.project_id)!
+  const linked = d.site_tasks.filter((t) => t.purchase_id === p.id && t.status !== 'closed')
   const diff = mismatch(p, d)
   const advance = (status: Status, patch: Partial<Purchase> = {}) =>
     save('purchases', { status, ...patch }, p.id)
   const stage = p.status
+  const reference = stage === 'approved' ? priceHistory(d.purchases, p) : null
+  const benchmark = reference && lineBani(p.quantity, reference.unitPrice)
   const actions = () => {
     switch (stage) {
       case 'requested':
@@ -275,15 +282,90 @@ export function Procurement(c: Context) {
         )}
         {write && pending(p) && <div className="pad actions">{actions()}</div>}
       </Panel>
+      {linked.length > 0 && (
+        <Panel title="Sarcini dependente">
+          <Table
+            cols={['Activitate', 'Responsabil', 'Termen', 'Materiale']}
+            rows={linked.map((t) => [
+              <button className="link" onClick={() => go('tasks', t.id)}>
+                {t.name}
+              </button>,
+              t.assignee,
+              shortDate(t.deadline),
+              c.risks.get(t.id) || '—',
+            ])}
+          />
+        </Panel>
+      )}
       {(stage === 'approved' || quotes.length > 0) && (
         <Panel title="Comparație oferte">
+          {stage === 'approved' && (
+            <div className="pad">
+              {!budget.missingPrice && (
+                <div className="budget-meta quote-limit">
+                  <span>
+                    Disponibil după comenzi <b>{money(budget.remaining / 100)}</b>
+                  </span>
+                  {budget.remaining > 0 && (
+                    <span>
+                      Preț maxim în buget{' '}
+                      <b>
+                        {money(
+                          Math.floor((budget.remaining * 1000) / Math.round(p.quantity * 1000)) /
+                            100,
+                        )}{' '}
+                        / {p.unit}
+                      </b>
+                    </span>
+                  )}
+                </div>
+              )}
+              {reference && (
+                <details className="quote-reference">
+                  <summary>
+                    Preț mediu facturat în ultimele 90 de zile ·{' '}
+                    <b>
+                      {money(reference.unitPrice)} / {p.unit}
+                    </b>{' '}
+                    · {reference.matches.length}{' '}
+                    {reference.matches.length === 1 ? 'factură' : 'facturi'}
+                  </summary>
+                  <p>
+                    Media este ponderată cu cantitățile facturate pe toate șantierele pentru aceeași
+                    denumire și unitate. Verifică dacă prețurile includ aceleași condiții de
+                    transport și TVA.
+                  </p>
+                  {reference.matches.map((r) => (
+                    <button key={r.id} className="link" onClick={() => go('purchases', r.id)}>
+                      {shortDate(r.billed_date!)} · {site(r.project_id)} · {r.invoice} ·{' '}
+                      {fmt(r.billed_qty!)} {r.unit} × {money(r.billed_price!)}
+                    </button>
+                  ))}
+                </details>
+              )}
+            </div>
+          )}
           <Table
             empty="Adaugă un furnizor și o ofertă pentru a comanda."
-            cols={['Furnizor', 'Preț unitar', 'Total', '']}
+            cols={[
+              'Furnizor',
+              'Preț unitar',
+              'Total',
+              ...(stage === 'approved' ? ['Buget după comandă'] : []),
+              '',
+            ]}
             rows={quotes.map((q) => [
               supplier(q.supplier_id),
               money(q.price),
-              money(q.price * p.quantity),
+              <div>
+                {money(lineBani(p.quantity, q.price) / 100)}
+                {benchmark !== null && (
+                  <PriceDifference delta={lineBani(p.quantity, q.price) - benchmark} />
+                )}
+              </div>,
+              ...(stage === 'approved'
+                ? [<OrderImpact budget={budget} amount={lineBani(p.quantity, q.price)} />]
+                : []),
               q === chosen ? (
                 <Tag>Selectată</Tag>
               ) : write && stage === 'approved' ? (
@@ -293,10 +375,16 @@ export function Procurement(c: Context) {
                     open({
                       title: 'Confirmă comanda',
                       body: (
-                        <p>
-                          {supplier(q.supplier_id)} · {money(q.price * p.quantity)}. Comanda se
-                          înregistrează intern.
-                        </p>
+                        <>
+                          <p>
+                            {supplier(q.supplier_id)} · {money(lineBani(p.quantity, q.price) / 100)}
+                            . Comanda se înregistrează intern.
+                          </p>
+                          <p>
+                            Buget după comandă ·{' '}
+                            <OrderImpact budget={budget} amount={lineBani(p.quantity, q.price)} />
+                          </p>
+                        </>
                       ),
                       submit: 'Comandă',
                       action: () => advance('ordered', { quote_id: q.id }),
@@ -323,6 +411,14 @@ export function Procurement(c: Context) {
         />
       </Panel>
     </>
+  )
+}
+function PriceDifference({ delta }: { delta: number }) {
+  if (!delta) return <small>La nivelul mediei</small>
+  return (
+    <small className={delta > 0 ? 'bad' : 'balance'}>
+      {money(Math.abs(delta) / 100)} {delta > 0 ? 'peste medie' : 'sub medie'}
+    </small>
   )
 }
 export function Stock({ d, open, site, write, save }: Context) {

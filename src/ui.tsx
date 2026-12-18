@@ -1,10 +1,20 @@
 ﻿import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, X, Layers3, FolderOpen, Plus, Download } from 'lucide-react'
 import { friendly } from './store'
-import { date, type Data, type Purchase, type Project, type Key, type Tables } from './model'
+import {
+  date,
+  lineBani,
+  type Data,
+  type Purchase,
+  type Project,
+  type Key,
+  type Tables,
+} from './model'
+import type { Budget } from './planning'
 export const pages = {
   dashboard: 'Panou general',
   projects: 'Șantiere',
+  tasks: 'Sarcini',
   purchases: 'Aprovizionare',
   inventory: 'Gestiune',
   finance: 'Financiar',
@@ -32,6 +42,7 @@ export type FormValues = Record<string, string>
 export type Popup = {
   title: string
   body?: ReactNode
+  form?: ReactNode
   fields?: Field[]
   submit?: string
   action?: (v: FormValues, file: File) => Promise<void>
@@ -44,6 +55,8 @@ export type Save = <K extends Key>(
 ) => Promise<void>
 export type Context = {
   d: Data
+  budgets: Map<string, Budget>
+  risks: Map<string, string>
   open: Open
   save: Save
   write: boolean
@@ -130,6 +143,7 @@ export function Modal({ popup, close }: { popup: Popup; close: () => void }) {
               }
             }}
           >
+            {popup.form}
             {popup.fields?.map((f) => (
               <label key={f.key}>
                 {f.label}
@@ -290,7 +304,12 @@ export function csv(name: string, rows: (string | number)[][]) {
       row
         .map((v) => {
           const s = String(v)
-          return '"' + (/^[=+@\-\t\r]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"'
+          return (
+            '"' +
+            (typeof v === 'string' && /^[=+@\-\t\r\n]/.test(s) ? "'" : '') +
+            s.replaceAll('"', '""') +
+            '"'
+          )
         })
         .join(';'),
     )
@@ -309,4 +328,4 @@ export function Export({ name, rows }: { name: string; rows: (string | number)[]
     </button>
   )
 }
-export const cost = (p: Purchase) => (p.billed_qty || 0) * (p.billed_price || 0)
+export const cost = (p: Purchase) => lineBani(p.billed_qty || 0, p.billed_price || 0) / 100
