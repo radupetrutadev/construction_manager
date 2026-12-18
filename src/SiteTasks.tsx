@@ -81,6 +81,12 @@ function TaskFields({ c, site, task }: { c: Context; site: string; task?: SiteTa
           Zonă / etaj
           <input name="area" maxLength={160} defaultValue={task?.area} />
         </label>
+      </div>
+      <div className="task-pair">
+        <label>
+          Început (opțional)
+          <input type="date" name="start_day" defaultValue={task?.start_day || ''} />
+        </label>
         <label>
           Termen
           <input type="date" name="deadline" required defaultValue={task?.deadline || date(1)} />
@@ -148,6 +154,7 @@ export function editTask(c: Context, site = '', task?: SiteTask, onCreate?: () =
     ),
     action: async (v) => {
       if (!v.name || !v.assignee) throw Error('Completează denumirea și responsabilul.')
+      if (v.start_day > v.deadline) throw Error('Începutul trebuie să fie cel târziu la termen.')
       await c.save(
         'site_tasks',
         {
@@ -158,6 +165,7 @@ export function editTask(c: Context, site = '', task?: SiteTask, onCreate?: () =
           area: v.area,
           assignee: v.assignee,
           deadline: v.deadline,
+          start_day: v.start_day || null,
           details: v.details,
           purchase_id: v.purchase_id || null,
           document_id: v.document_id || null,
@@ -228,8 +236,9 @@ function History({ c, task, team }: { c: Context; task: SiteTask; team: Member[]
               </summary>
               {item.note && <p>{item.note}</p>}
               <div>
-                {item.name} · {item.assignee} · {shortDate(item.deadline)} ·{' '}
-                {taskPriority[item.priority]}
+                {item.name} · {item.assignee} ·{' '}
+                {item.start_day && shortDate(item.start_day) + ' – '}
+                {shortDate(item.deadline)} · {taskPriority[item.priority]}
               </div>
               {item.area && <div>{item.area}</div>}
               {item.details && <div>{item.details}</div>}
@@ -275,6 +284,7 @@ function TaskDetails({ c, task, team }: { c: Context; task: SiteTask; team: Memb
           ['Tip', taskKind[task.kind]],
           ['Zonă', task.area || '—'],
           ['Responsabil', task.assignee],
+          ['Început', task.start_day ? shortDate(task.start_day) : '—'],
           [
             'Termen',
             <span className={status !== 'closed' && task.deadline < date() ? 'bad' : ''}>
@@ -389,6 +399,7 @@ export function ProjectTasks({ c, site }: { c: Context; site: string }) {
       action={
         <div className="actions">
           <More label="Vezi toate" run={() => c.go('tasks', 'site-' + site)} />
+          <More label="Planificare" run={() => c.go('schedule', site)} />
           {c.write && <Add label="Sarcină nouă" run={() => editTask(c, site)} />}
         </div>
       }
@@ -447,6 +458,7 @@ export function TaskBoard({ c, team }: { c: Context; team: Member[] }) {
     t.name,
     taskKind[t.kind],
     t.assignee,
+    t.start_day || '',
     t.deadline,
     taskPriority[t.priority],
     taskStatus[t.status],
@@ -475,6 +487,7 @@ export function TaskBoard({ c, team }: { c: Context; team: Member[] }) {
                         'Activitate',
                         'Tip',
                         'Responsabil',
+                        'Început',
                         'Termen',
                         'Prioritate',
                         'Stare',
@@ -547,7 +560,8 @@ export function TaskBoard({ c, team }: { c: Context; team: Member[] }) {
         {rows.map((t) => (
           <article key={t.id}>
             <h2>
-              □ {t.name} · {shortDate(t.deadline)}
+              □ {t.name} · {t.start_day && shortDate(t.start_day) + ' – '}
+              {shortDate(t.deadline)}
             </h2>
             <p>
               {[

@@ -11,21 +11,9 @@ import {
   type Status,
 } from './model'
 import { OrderImpact } from './Budget'
+import { InvoiceFields } from './InvoiceFields'
 import { priceHistory } from './planning'
-import {
-  Add,
-  Panel,
-  Table,
-  Tag,
-  info,
-  num,
-  day,
-  select,
-  text,
-  options,
-  cost,
-  type Context,
-} from './ui'
+import { Add, Panel, Table, Tag, info, num, select, text, options, cost, type Context } from './ui'
 const tones = {
   requested: 'orange',
   approved: 'blue',
@@ -201,12 +189,7 @@ export function Procurement(c: Context) {
             onClick={() =>
               open({
                 title: 'Înregistrează factura',
-                fields: [
-                  text('invoice', 'Număr factură'),
-                  day('billed_date', 'Data facturii'),
-                  num('billed_qty', 'Cantitate facturată', p.received, 0.001, 0.001),
-                  num('billed_price', 'Preț unitar (lei)', chosen?.price),
-                ],
+                form: <InvoiceFields purchase={p} price={chosen?.price} />,
                 action: (v) =>
                   advance('invoiced', {
                     invoice: v.invoice,

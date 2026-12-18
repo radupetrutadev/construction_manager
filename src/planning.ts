@@ -10,6 +10,27 @@ export const taskKind = { task: 'Sarcină', defect: 'Remediere' }
 export const taskPriority = { normal: 'Normală', urgent: 'Urgentă' }
 export const taskTone = { open: 'blue', working: 'orange', review: 'purple', closed: 'green' }
 
+export const taskStart = (t: SiteTask) => t.start_day || t.deadline
+export const dayDistance = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86400000
+export const shiftDay = (day: string, n: number) => date(n, new Date(day + 'T12:00:00'))
+export function conflicts(tasks: SiteTask[]) {
+  const active = tasks
+    .filter((t) => t.status === 'open' || t.status === 'working')
+    .sort((a, b) => taskStart(a).localeCompare(taskStart(b)))
+  const last = new Map<string, SiteTask>()
+  const found = new Map<string, SiteTask>()
+  for (const t of active) {
+    const key = t.assignee.trim().toLocaleLowerCase('ro-RO').replace(/\s+/g, ' ')
+    const previous = last.get(key)
+    if (previous && previous.deadline >= taskStart(t)) {
+      found.set(previous.id, t)
+      found.set(t.id, previous)
+    }
+    if (!previous || previous.deadline < t.deadline) last.set(key, t)
+  }
+  return found
+}
+
 export function materialRisk(task: SiteTask, purchase: Purchase | undefined, now = new Date()) {
   if (!task.purchase_id || task.status === 'closed' || task.status === 'review') return ''
   if (!purchase) return 'Verifică cererea de materiale'
@@ -25,8 +46,10 @@ export function materialRisk(task: SiteTask, purchase: Purchase | undefined, now
       : ''
   }
   if (purchase.needed > task.deadline) return 'Data necesarului depășește termenul'
+  if (task.start_day && purchase.needed > task.start_day)
+    return 'Material planificat după începerea lucrării'
   if (purchase.needed < date(0, now)) return 'Termen de livrare depășit'
-  if (task.deadline > date(7, now)) return ''
+  if (taskStart(task) > date(7, now)) return ''
   return purchase.status === 'ordered' ? 'Recepție neconfirmată' : 'Material necomandat'
 }
 

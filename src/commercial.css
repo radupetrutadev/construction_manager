@@ -1,0 +1,343 @@
+.estimate-search {
+  max-width: 320px;
+}
+.estimate-editor .pad {
+  padding-top: 8px;
+}
+.estimate-line {
+  display: grid;
+  grid-template-columns:
+    minmax(160px, 2fr) minmax(68px, 0.6fr) repeat(3, minmax(98px, 1fr)) minmax(80px, 1fr)
+    32px;
+  align-items: end;
+  gap: 12px;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--border);
+}
+.estimate-line strong {
+  align-self: center;
+  text-align: right;
+  padding-top: 20px;
+  overflow-wrap: anywhere;
+}
+.estimate-line label,
+.invoice-import label,
+.invoice-values label {
+  min-width: 0;
+}
+.estimate-line input {
+  padding: 10px 8px;
+}
+.estimate-editor .budget-summary {
+  padding: 20px;
+}
+.offer-sheet {
+  padding: clamp(16px, 3vw, 42px);
+  overflow-wrap: anywhere;
+}
+.offer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+  color: #405666;
+  line-height: 1.55;
+}
+.offer-head:first-child {
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 18px;
+}
+.offer-head:first-child strong {
+  color: #067859;
+  letter-spacing: 0.02em;
+}
+.offer-head h2 {
+  font-size: 24px;
+  color: var(--dark);
+  margin: 8px 0;
+}
+.offer-head > div:last-child {
+  text-align: right;
+}
+.offer-total {
+  max-width: 340px;
+  margin: 20px 0 0 auto;
+  break-inside: avoid;
+}
+.offer-total > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+.offer-total > div:last-child {
+  border-top: 1px solid var(--border);
+  font-size: 19px;
+  color: #067859;
+}
+.offer-sheet .pad {
+  padding: 16px 0 0;
+}
+.portal {
+  max-width: 980px;
+  overflow-wrap: anywhere;
+}
+.portal .brand {
+  margin-right: auto;
+}
+.portal-photo {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.portal .brand svg {
+  color: var(--accent);
+}
+.portal progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.portal-offer .actions {
+  margin: 12px 0 24px;
+  justify-content: flex-end;
+}
+.portal-files {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.portal-files label,
+.compact-check {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.portal-files input,
+.compact-check input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.invoice-values {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.invoice-import {
+  overflow-wrap: anywhere;
+}
+.gantt-options input[type='date'] {
+  width: auto;
+}
+.gantt-options .actions {
+  margin-left: auto;
+}
+.gantt-scroll {
+  overflow: auto;
+  max-height: 68vh;
+}
+.gantt {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.gantt-row {
+  display: contents;
+}
+.gantt-days,
+.gantt-key,
+.gantt-track {
+  border-top: 1px solid var(--border);
+  min-height: 60px;
+}
+.gantt-days,
+.gantt > .gantt-key {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafb;
+}
+.gantt-key {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: white;
+  padding: 12px 16px;
+  border-right: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.gantt > .gantt-key {
+  z-index: 3;
+}
+.gantt-key small {
+  margin-top: 4px;
+}
+.gantt-key button {
+  text-align: left;
+}
+.gantt-days {
+  display: flex;
+}
+.gantt-days > div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  border-right: 1px solid var(--border);
+  font-weight: 600;
+}
+.gantt-days .weekend {
+  background: #e8eef3;
+}
+.gantt-days .today,
+.gantt-days .today small {
+  background: var(--accent);
+  color: white;
+}
+.gantt-track {
+  position: relative;
+  background-image: linear-gradient(to left, #e8eef3 1px, transparent 1px);
+}
+.gantt-track i {
+  position: absolute;
+  height: 100%;
+  background: #159f7710;
+}
+.gantt-bar {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 6px;
+  min-height: 30px;
+  color: white;
+  background: #5379bb;
+  font-size: 12px;
+  box-shadow: inset 0 -2px #0001;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.gantt-bar[draggable='true'] {
+  cursor: grab;
+}
+.gantt-bar:hover {
+  filter: brightness(0.91);
+}
+.gantt-bar.working {
+  background: #087e61;
+}
+.gantt-bar.warning {
+  background: #bc590b;
+}
+.gantt-bar.review {
+  background: #7657bb;
+}
+.gantt-bar.closed {
+  background: #627482;
+}
+@media (max-width: 1120px) {
+  .estimate-line {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 114px;
+  }
+  .estimate-line label:first-child {
+    grid-column: span 2;
+  }
+  .estimate-line strong {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
+    width: 110px;
+  }
+  .estimate-line label:nth-child(3) {
+    grid-column: 1;
+  }
+}
+@media (max-width: 640px) {
+  .portal .brand {
+    width: 100%;
+    padding: 0 0 6px;
+  }
+  .estimate-editor .task-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .estimate-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .estimate-line strong {
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
+  }
+  .estimate-line .icon {
+    grid-column: 2;
+    grid-row: 4;
+    justify-self: end;
+  }
+  .estimate-line label:nth-child(3) {
+    grid-column: auto;
+  }
+  .offer-head {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .offer-head > div:last-child {
+    text-align: left;
+  }
+  .gantt {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+  .gantt-key {
+    padding: 10px;
+  }
+  .gantt-options {
+    gap: 10px;
+  }
+  .gantt-options .actions {
+    margin: 0;
+    gap: 5px;
+  }
+  .gantt-options input[type='date'] {
+    padding: 8px;
+  }
+  .invoice-import input {
+    font-size: 12px;
+  }
+}
+@media print {
+  body:has(.offer-sheet) {
+    background: white;
+  }
+  .shell:has(.offer-sheet) :is(aside, .top, .scrim, dialog),
+  .shell main:has(.offer-sheet) > :not(.offer-sheet),
+  .portal:has(.offer-sheet) :is(.actions, dialog) {
+    display: none !important;
+  }
+  .area:has(.offer-sheet) {
+    margin: 0;
+  }
+  main:has(.offer-sheet) {
+    display: block;
+    width: 100%;
+    padding: 0;
+  }
+  .offer-sheet {
+    box-shadow: none;
+    border: none;
+    padding: 0;
+  }
+  .offer-sheet .scroll {
+    overflow: visible;
+  }
+  .offer-sheet tr {
+    break-inside: avoid;
+  }
+  .portal-offer + .portal-offer {
+    break-before: page;
+  }
+}

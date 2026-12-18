@@ -14,6 +14,8 @@ import type { Budget } from './planning'
 export const pages = {
   dashboard: 'Panou general',
   projects: 'Șantiere',
+  estimates: 'Devize',
+  schedule: 'Planificare',
   tasks: 'Sarcini',
   purchases: 'Aprovizionare',
   inventory: 'Gestiune',
@@ -65,6 +67,9 @@ export type Context = {
   create: (k: string, project?: string) => void
   site: (id: string) => string
   org: string
+  admin: boolean
+  companyName: string
+  refresh: () => Promise<void>
 }
 export const text = (key: string, label: string, value?: string): Field => ({ key, label, value })
 export const num = (

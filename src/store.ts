@@ -95,8 +95,16 @@ export async function save<K extends Key>(
         .eq('company_id', org)
         .eq('id', id)
     : db.from(table).insert({ ...values, company_id: org })
-  if (id && (table === 'purchases' || table === 'site_tasks')) {
-    const old = (table === 'purchases' ? d.purchases : d.site_tasks).find((p) => p.id === id)
+  if (
+    id &&
+    (table === 'purchases' ||
+      table === 'site_tasks' ||
+      table === 'estimates' ||
+      table === 'projects')
+  ) {
+    const old = d[table as 'purchases' | 'site_tasks' | 'estimates' | 'projects'].find(
+      (p) => p.id === id,
+    )
     if (!old) throw Error('Înregistrarea nu mai este disponibilă. Reîncarcă pagina.')
     query = query.eq('version', old.version)
   }
@@ -132,10 +140,13 @@ export async function upload(org: string, file: File) {
   if (error) throw error
   return { id, path, name: file.name }
 }
-export async function download(file: Tables['documents']) {
-  const { data, error } = await client().storage.from('site-documents').download(file.path)
+export async function fileBlob(path: string) {
+  const { data, error } = await client().storage.from('site-documents').download(path)
   if (error) throw error
-  const href = URL.createObjectURL(data)
+  return data
+}
+export async function download(file: Pick<Tables['documents'], 'name' | 'path'>) {
+  const href = URL.createObjectURL(await fileBlob(file.path))
   const a = document.createElement('a')
   a.href = href
   a.download = file.name

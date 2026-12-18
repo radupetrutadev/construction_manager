@@ -20,6 +20,7 @@ Open the local URL printed by Vite and sign in. Users without a company can crea
    1. [Initial schema and policies](supabase/migrations/20261217000000_initial.sql)
    2. [Additional work and timesheet checks](supabase/migrations/20261217000100_changes.sql)
    3. [Site tasks, evidence links and history](supabase/migrations/20261218000000_site_tasks.sql)
+   4. [Estimates, portal access, forecasts and scheduling](supabase/migrations/20261218000100_commercial.sql)
 2. These migrations expect Supabase Auth and Storage. They create the private `site-documents` bucket and company policies. No production seed data, user passwords or service credentials are included. Keep the `private` schema outside the exposed API schemas. If you apply these files with a migration runner, skip the SQL editor step to avoid running them twice.
 3. Enable email/password sign-up and confirmation. Set the Auth site URL to your app origin, for example `http://localhost:5173` for local use. Configure the deployed origin before inviting real users.
 4. Copy `.env.example` to `.env.local` and supply the project's URL and **publishable** key.
@@ -35,6 +36,19 @@ All VITE variables are public browser configuration. Keep secrets and service-ro
 6. Each teammate signs up and confirms their own email. They can wait at the company screen. The administrator opens **Setări → Membru**, enters the confirmed email and selects the role. The teammate refreshes the page. A user with multiple memberships can switch company in Settings.
 7. Test a read-only account, a separate company, revocation after refresh, and actual file upload/download against your hosted project before using real business records.
 
+## From estimate to site
+
+1. Open **Devize → Deviz nou**. Enter a unique offer number, customer, job, location, validity, VAT percentage and up to 100 lines. Use unit prices and internal costs before VAT. Amounts are rounded to bani per line and VAT is calculated once on the subtotal. The offer expiry date uses the Europe/Bucharest calendar.
+2. Save the draft, review the client version, then choose **Emite oferta** to lock the terms. **Tipărește / PDF** prints the client version. Client notes are public to the recipient. Use **Copiază devizul** with a new number to prepare a revision. The original remains a separate offer. Revoke portal access to obsolete versions.
+3. Record an external decision with a reference, or have the client respond in the portal. The portal records an account decision and timestamp. It does not collect a digital signature. Refresh after an external response. The first decision is final and expired offers cannot be accepted.
+4. On an accepted offer choose **Creează șantier** and enter the lead and deadline. Conversion creates one site, uses the cost total as its budget and locks the net sales total as its contract value. Track approved additions under extra work.
+
+## Client access
+
+Share the app's `/#portal` link directly. The client registers and confirms their email. They can open the portal without creating or joining a company. Administrators grant access from an issued offer or a site using **Portal client → Acordă acces**. Each record has one independent recipient. Select specific site photos and documents to share. Changing the email clears the selection. Save access and send the link manually. The app does not email invitations.
+
+An offer grants access only to the client version. A site grants access to the site name, company, location, progress, deadline and selected files. Upload photos under **Documente** first. Never add a customer as a company member for portal access, since members can read internal records. Revocation blocks further portal requests for the record and its files. Already downloaded data remains with the recipient.
+
 ## Site coordination
 
 1. In **Sarcini**, add a task or a defect. Enter a responsible person or crew, a deadline, an area and any instructions. Names are labels for coordinating work. They do not create accounts or send invitations.
@@ -42,7 +56,13 @@ All VITE variables are public browser configuration. Keep secrets and service-ro
 3. Filter by site, person, type and status. **Tipărește** gives a printable handout that can be saved as a PDF from the browser. The handout and CSV use only the filtered rows. Check free text for sensitive information before sharing.
 4. Start work, submit a completion note for verification and close the task or reopen it with a reason. Administrators and managers can perform all steps. History shows the latest 100 snapshots with the actor and time. The app rejects stale edits. Refresh to see changes by other users.
 
+**Planificare** shows two or four weeks at a time. Tasks without a start date appear on their deadline. Click a bar to set dates or drag horizontally and confirm. Only open and in-progress tasks can move. The schedule flags overlap on inclusive dates for the same crew name across sites, plus risks such as materials due after the start. Use consistent names.
+
 ## Purchasing and budget control
+
+**Profit la finalizare** on a site forecasts revenue from the initial contract plus accepted, completed and billed additions, each counted once. Enter the initial contract manually for sites created without an estimate. Use net amounts consistently. The automatic cost forecast takes the highest of the budget, expenses plus open commitments and expenses divided by the completed fraction when progress is positive. At 100% it uses recorded and committed costs. A manual remaining-cost estimate replaces the automatic allowance. Include only uncommitted future costs and update it as new costs are recorded. Clear it to return to automatic mode. **Financiar** ranks sites by projected margin. These estimates depend on recorded costs and current progress.
+
+At **Aprovizionare → Adaugă factura**, optionally select a UBL Invoice XML file in RON (up to 5 MB). The browser reads the invoice number, issue date, supplier and lines locally. Choose one line per received purchase, review units, quantity, net unit price and any invoice-wide adjustments, then save. The importer skips lines that cannot reproduce the line total at the supported precision. It does not upload the XML, convert units, read PDFs or connect to a tax service. Manual entry remains available.
 
 **Financiar** compares sites by available budget. **Șantiere** shows the individual orders behind each site's commitments. Available budget equals the initial cost budget less recorded expenses and unbilled orders. Before receipt the order uses the selected price times ordered quantity. After the single final receipt it uses received quantity. Once invoiced, the actual invoice replaces the commitment. Paying it clears the outstanding amount without adding a second expense. Completed extra work awaiting billing is shown separately.
 
@@ -76,6 +96,6 @@ npx.cmd playwright install chromium
 npm.cmd run test:browser
 ```
 
-The database test runs all migrations in disposable PGlite with local stand-ins for Supabase Auth and Storage. Planning tests check materials, invoice comparisons and cost calculations. The browser tests start their own Vite servers, check missing configuration and exercise signed-in workflows against a simulated Supabase endpoint. Screenshots and a sample work plan go to the ignored `test-results/` directory. Set `CHROMIUM_PATH` to use an existing compatible browser. The suite does not connect to hosted Supabase.
+The database test runs all migrations in disposable PGlite with local stand-ins for Supabase Auth and Storage. It checks access boundaries, conversion, stale decisions and revocation. Calculation tests cover materials, invoice comparisons, schedules, offers and profitability. The browser tests start their own Vite servers, check missing configuration and exercise signed-in workflows against a simulated Supabase endpoint. Screenshots and printable samples go to the ignored `test-results/` directory. Set `CHROMIUM_PATH` to use an existing compatible browser. The suite does not connect to hosted Supabase.
 
 Source modules are under `src/`. See `model.ts` and `planning.ts` for data and calculations, `store.ts` for persistence, `main.tsx` for sign-in and `Workspace.tsx` for navigation.

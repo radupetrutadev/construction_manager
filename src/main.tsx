@@ -2,11 +2,13 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import '@fontsource-variable/inter'
 import './styles.css'
+import './commercial.css'
 import type { Data, Org, Member } from './model'
 import { client, configured, read, members, organizations, friendly } from './store'
 import { Logo } from './ui'
 
 const Workspace = lazy(() => import('./Workspace'))
+const Portal = lazy(() => import('./Portal'))
 
 function Gate({ children }: { children: ReactNode }) {
   return (
@@ -100,7 +102,22 @@ function App() {
       </Gate>
     )
   if (user === undefined) return <Gate>Se încarcă…</Gate>
-  return user ? <Company key={user} user={user} /> : <Login />
+  return user ? <SignedIn key={user} user={user} /> : <Login />
+}
+function SignedIn({ user }: { user: string }) {
+  const [portal, setPortal] = useState(location.hash === '#portal')
+  useEffect(() => {
+    const change = () => setPortal(location.hash === '#portal')
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  return portal ? (
+    <Suspense fallback={<Gate>Se încarcă…</Gate>}>
+      <Portal />
+    </Suspense>
+  ) : (
+    <Company user={user} />
+  )
 }
 function Company({ user }: { user: string }) {
   const [orgs, set] = useState<Org[] | null>(null)
@@ -126,6 +143,9 @@ function Company({ user }: { user: string }) {
     return (
       <Gate>
         <h1>Compania ta</h1>
+        <a className="secondary" href="#portal">
+          Sunt client · Oferte și șantiere
+        </a>
         <p>
           Pentru acces la o companie existentă, trimite administratorului adresa contului tău
           confirmat și reîncarcă pagina după ce te adaugă.

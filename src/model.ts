@@ -16,14 +16,46 @@ export type Member = {
 }
 export type Org = { id: string; name: string }
 export type Row = { id: string; company_id: string; created_at: string }
-export type Project = Row & {
-  name: string
-  location: string
-  lead: string
-  deadline: string
-  progress: number
-  budget: number
+export type Shared = {
+  client_id: string | null
+  client_email: string | null
+  version: number
 }
+export type EstimateLine = {
+  name: string
+  unit: string
+  quantity: number
+  price: number
+  cost: number
+}
+export type Estimate = Row &
+  Shared & {
+    code: string
+    customer: string
+    name: string
+    location: string
+    notes: string
+    valid_until: string
+    vat: number
+    items: EstimateLine[]
+    status: 'draft' | 'issued' | 'accepted' | 'declined'
+    project_id: string | null
+    issued_on: string | null
+    decided_at: string | null
+    decision_ref: string | null
+  }
+export type Project = Row &
+  Shared & {
+    name: string
+    location: string
+    lead: string
+    deadline: string
+    progress: number
+    budget: number
+    contract_value: number | null
+    remaining_cost: number | null
+    client_files: string[]
+  }
 export type Purchase = Row & {
   project_id: string
   name: string
@@ -43,6 +75,7 @@ export type Purchase = Row & {
 }
 type SiteRow = Row & { project_id: string }
 export type SiteTask = SiteRow & {
+  start_day: string | null
   name: string
   kind: 'task' | 'defect'
   priority: 'normal' | 'urgent'
@@ -63,6 +96,7 @@ export type TaskEvent = {
   snapshot: SiteTask
 }
 export type Tables = {
+  estimates: Estimate
   projects: Project
   site_tasks: SiteTask
   changes: SiteRow & {
@@ -86,6 +120,7 @@ export type Tables = {
 export type Key = keyof Tables
 export type Data = { [K in Key]: Tables[K][] }
 export const empty = (): Data => ({
+  estimates: [],
   projects: [],
   site_tasks: [],
   changes: [],

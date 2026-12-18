@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { BudgetOverview, ProjectBudget } from './Budget'
 import { ProjectTasks } from './SiteTasks'
+import { Forecast, ProfitOverview } from './Forecast'
+import { Sharing } from './Sharing'
 import { taskKind, taskStatus } from './planning'
 import { Download, Search } from 'lucide-react'
 import { date, fmt, ledger, money, shortDate, statuses, totals } from './model'
@@ -232,6 +234,8 @@ export function Projects(c: Context) {
         ])}
       </Panel>
       <ProjectBudget c={c} site={p.id} />
+      <Forecast c={c} project={p} />
+      {c.admin && <Sharing c={c} row={p} />}
       <ProjectTasks c={c} site={p.id} />
       <Panel
         title="Aprovizionare"
@@ -301,6 +305,7 @@ export function Finance(c: Context) {
         </select>
       </div>
       <BudgetOverview c={c} site={id} />
+      <ProfitOverview c={c} site={id} />
       <Panel
         title="Registru financiar"
         action={
@@ -439,6 +444,8 @@ export function Finder({ c }: { c: Context }) {
   const [q, set] = useState('')
   const { d, site } = c
   const items: [string, string, Page, string?][] = []
+  for (const e of d.estimates)
+    items.push([e.code + ' · ' + e.name, 'Deviz · ' + e.customer, 'estimates', e.id])
   for (const p of d.projects)
     items.push([p.name, 'Șantier · ' + p.location + ' · ' + p.lead, 'projects', p.id])
   for (const t of d.site_tasks)

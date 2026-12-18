@@ -36,6 +36,64 @@ export async function mockSupabase(page) {
       return send(org.id)
     }
 
+    if (pathname === '/rest/v1/rpc/estimate_action') {
+      const { estimate_id, expected, operation, payload } = req.postDataJSON()
+      const e = tables.estimates.find((r) => r.id === estimate_id)
+      assert.equal(e.version, expected)
+      e.version++
+      if (operation === 'issue') Object.assign(e, { status: 'issued', issued_on: '2026-01-02' })
+      else if (operation === 'client_accept')
+        Object.assign(e, {
+          status: 'accepted',
+          decision_ref: 'Portal',
+          decided_at: new Date().toISOString(),
+        })
+      else if (operation === 'convert') {
+        assert.equal(e.status, 'accepted')
+        assert.ok(!e.project_id)
+        e.project_id = crypto.randomUUID()
+        const total = (k) => e.items.reduce((s, i) => s + i.quantity * i[k], 0)
+        tables.projects.unshift({
+          id: e.project_id,
+          company_id: e.company_id,
+          name: e.name,
+          location: e.location,
+          progress: 0,
+          budget: total('cost'),
+          contract_value: total('price'),
+          ...payload,
+          client_files: [],
+          version: 0,
+        })
+        return send(e.project_id)
+      } else assert.fail(operation)
+      return send(e.id)
+    }
+    if (pathname === '/rest/v1/rpc/share_client') {
+      const { target, expected, resource, address, files } = req.postDataJSON()
+      const row = tables[resource + 's'].find((r) => r.id === target)
+      assert.equal(row.version, expected)
+      Object.assign(row, {
+        client_id: address ? 'client' : null,
+        client_email: address,
+        version: expected + 1,
+      })
+      if (resource === 'project') row.client_files = files
+      return route.fulfill({ status: 204 })
+    }
+    if (pathname === '/rest/v1/rpc/client_feed') {
+      const offers = tables.estimates
+        .filter((e) => e.client_id)
+        .map((e) => ({ ...e, company: org.name, items: e.items.map(({ cost, ...rest }) => rest) }))
+      const sites = tables.projects
+        .filter((p) => p.client_id)
+        .map((p) => ({
+          ...p,
+          company: org.name,
+          files: tables.documents.filter((d) => p.client_files.includes(d.id)),
+        }))
+      return send({ offers, sites })
+    }
     const table = pathname.split('/').pop()
     const rows = (tables[table] ??= [])
     const matches = (row) =>
@@ -47,6 +105,8 @@ export async function mockSupabase(page) {
       assert.equal(body.company_id, org.id)
       row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...body }
       if (table === 'changes') row.status = 'proposed'
+      if (table === 'projects') Object.assign(row, { version: 0, progress: 0, client_files: [] })
+      if (table === 'estimates') Object.assign(row, { version: 0, status: 'draft' })
       if (table === 'site_tasks') Object.assign(row, { status: 'open', version: 0, note: '' })
       if (table === 'purchases') Object.assign(row, { version: 0, consumed: 0 })
       rows.unshift(row)
@@ -58,7 +118,7 @@ export async function mockSupabase(page) {
         return route.fulfill({ status: 406, json: { code: 'PGRST116', message: 'Stale update' } })
       assert.ok(row)
       Object.assign(row, body)
-      if (table === 'purchases' || table === 'site_tasks') row.version++
+      if (['purchases', 'site_tasks', 'estimates', 'projects'].includes(table)) row.version++
     }
     if (table === 'purchases')
       tables.purchase_history.unshift({

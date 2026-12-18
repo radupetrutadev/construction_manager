@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard,
+  FileText,
+  ChartGantt,
   ListChecks,
   Building2,
   ShoppingCart,
@@ -26,7 +28,9 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { type Data, type Member, initial } from './model'
-import { client, save } from './store'
+import { client, save, read } from './store'
+import { Estimates } from './Estimates'
+import { Schedule } from './Schedule'
 import {
   Modal,
   Logo,
@@ -65,7 +69,9 @@ const groups: [string, [Page, LucideIcon][]][] = [
     [
       ['dashboard', LayoutDashboard],
       ['projects', Building2],
+      ['estimates', FileText],
       ['tasks', ListChecks],
+      ['schedule', ChartGantt],
       ['purchases', ShoppingCart],
       ['inventory', Package],
       ['finance', Wallet],
@@ -128,6 +134,9 @@ export default function Workspace({
     site: (id) => d.projects.find((p) => p.id === id)?.name || '—',
     save: saveRow,
     org: org.id,
+    admin: me.role === 'admin',
+    companyName: org.name,
+    refresh: async () => set(await read(org.id)),
   }
   const alerts = tasks(c).length
   const search = () => open({ title: 'Caută în companie', body: <Finder c={c} /> })
@@ -217,7 +226,12 @@ export default function Workspace({
           </button>
         }
       >
-        <div className="pad">{me.email}</div>
+        <div className="pad actions">
+          {me.email}{' '}
+          <a className="link" href="#portal">
+            Portal client
+          </a>
+        </div>
         {orgs.length > 1 && (
           <div className="pad">
             <select aria-label="Companie" value={org.id} onChange={(e) => change(e.target.value)}>
@@ -252,6 +266,8 @@ export default function Workspace({
   const content = {
     dashboard: <Dashboard {...c} />,
     projects: <Projects {...c} />,
+    estimates: <Estimates key={arg} c={c} />,
+    schedule: <Schedule key={arg} c={c} />,
     tasks: <TaskBoard c={c} team={team} />,
     purchases: <Procurement key={arg} {...c} />,
     inventory: <Stock {...c} />,
