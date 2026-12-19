@@ -118,6 +118,7 @@ try {
     created_at: new Date().toISOString(),
   })
   await page.reload()
+  await click('Documente și client')
   await click('Acordă acces')
   await fill({ email: 'client@example.com' })
   await modal.getByLabel('photo.jpg').check()
@@ -142,6 +143,7 @@ try {
   await modal.locator('img').evaluate((img) => img.decode())
   await modal.getByRole('button', { name: 'Închide' }).click()
   await hash('projects/' + site.id)
+  await click('Documente și client')
   await click('Revocă accesul')
   await submit('Revocă accesul')
   assert.deepEqual(site.client_files, [])

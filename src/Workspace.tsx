@@ -19,6 +19,8 @@ import {
   Menu,
   ChevronsUpDown,
   CalendarDays,
+  CircleHelp,
+  X,
   Plus,
   ChevronDown,
   LogOut,
@@ -31,6 +33,7 @@ import { type Data, type Member, initial } from './model'
 import { client, save, read } from './store'
 import { Estimates } from './Estimates'
 import { Schedule } from './Schedule'
+import { descriptions, openGuide, NeedsSite } from './Guide'
 import {
   Modal,
   Logo,
@@ -65,30 +68,35 @@ const logout = () => client().auth.signOut()
 
 const groups: [string, [Page, LucideIcon][]][] = [
   [
-    'General',
+    'Prezentare',
     [
       ['dashboard', LayoutDashboard],
-      ['projects', Building2],
       ['estimates', FileText],
+      ['projects', Building2],
+    ],
+  ],
+  [
+    'Pe șantier',
+    [
       ['tasks', ListChecks],
       ['schedule', ChartGantt],
+      ['reports', ClipboardList],
+      ['documents', FolderClosed],
+    ],
+  ],
+  [
+    'Costuri și stocuri',
+    [
       ['purchases', ShoppingCart],
       ['inventory', Package],
       ['finance', Wallet],
     ],
   ],
   [
-    'Resurse',
+    'Companie',
     [
       ['people', Users],
       ['equipment', Truck],
-      ['documents', FolderClosed],
-      ['reports', ClipboardList],
-    ],
-  ],
-  [
-    'Instrumente',
-    [
       ['assistant', Sparkles],
       ['settings', Settings],
     ],
@@ -110,8 +118,14 @@ export default function Workspace({
   const [hash, route] = useState(location.hash),
     [mobile, toggle] = useState(false)
   const [popup, open] = useState<Popup | null>(null)
-  const [raw, arg = ''] = hash.slice(1).split('/')
+  const [raw, arg = '', section = ''] = hash.slice(1).split('/')
   const page = Object.hasOwn(pages, raw) ? (raw as Page) : 'dashboard'
+  const project = page === 'projects' ? d.projects.find((p) => p.id === arg) : undefined
+  const needsSite =
+    !d.projects.length &&
+    ['tasks', 'schedule', 'reports', 'documents', 'inventory', 'finance', 'equipment'].includes(
+      page,
+    )
   const write = me.role !== 'viewer'
   const saveRow: Save = async (table, values, id) => {
     set(await save(d, org.id, table, values, id))
@@ -128,6 +142,7 @@ export default function Workspace({
     risks,
     write,
     arg,
+    section,
     open,
     go,
     create,
@@ -140,6 +155,20 @@ export default function Workspace({
   }
   const alerts = tasks(c).length
   const search = () => open({ title: 'Caută în companie', body: <Finder c={c} /> })
+  useEffect(() => {
+    document.title = (project?.name || pages[page]) + ' · Structura'
+    return () => {
+      document.title = 'Structura · Management în construcții'
+    }
+  }, [page, project?.name])
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width:1031px)')
+    const close = () => {
+      if (wide.matches) toggle(false)
+    }
+    wide.addEventListener('change', close)
+    return () => wide.removeEventListener('change', close)
+  }, [])
   useEffect(() => {
     function navigate() {
       route(location.hash)
@@ -154,7 +183,10 @@ export default function Workspace({
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (!popup) search()
+        if (!popup) {
+          toggle(false)
+          search()
+        }
       }
       if (e.key === 'Escape') toggle(false)
     }
@@ -168,6 +200,7 @@ export default function Workspace({
         <div className="quick">
           {(
             [
+              ['estimates', 'Deviz nou', FileText],
               ['projects', 'Șantier nou', Building2],
               ['site_tasks', 'Sarcină nouă', ListChecks],
               ['purchases', 'Cerere de materiale', ShoppingCart],
@@ -178,7 +211,16 @@ export default function Workspace({
               ['equipment', 'Utilaj nou', Truck],
             ] as [string, string, LucideIcon][]
           ).map(([k, label, Icon]) => (
-            <button key={k} onClick={() => (k === 'site_tasks' ? editTask(c) : create(k))}>
+            <button
+              key={k}
+              onClick={() => {
+                if (k === 'estimates') {
+                  open(null)
+                  go('estimates', 'new')
+                } else if (k === 'site_tasks') editTask(c)
+                else create(k)
+              }}
+            >
               <Icon />
               {label}
               <ChevronRight />
@@ -248,6 +290,10 @@ export default function Workspace({
         title="Acces în companie"
         action={me.role === 'admin' && <Add label="Membru" run={() => manage()} />}
       >
+        <div className="pad">
+          Membrii văd toate datele companiei, inclusiv costurile. Pentru un client, acordă acces
+          separat din oferta emisă sau din secțiunea „Documente și client” a șantierului.
+        </div>
         <Table
           cols={['E-mail', 'Rol', '']}
           rows={team.map((m) => [
@@ -284,8 +330,17 @@ export default function Workspace({
       {mobile && (
         <button className="scrim" onClick={() => toggle(false)} aria-label="Închide meniul" />
       )}
-      <aside className={mobile ? 'shown' : ''}>
-        <Logo />
+      <aside id="workspace-menu" className={mobile ? 'shown' : ''}>
+        <div className="menu-head">
+          <Logo />
+          <button
+            className="mobile icon"
+            aria-label="Închide navigarea"
+            onClick={() => toggle(false)}
+          >
+            <X />
+          </button>
+        </div>
         <button
           className="org"
           onClick={() => {
@@ -330,17 +385,26 @@ export default function Workspace({
           </button>
         </div>
       </aside>
-      <div className="area">
+      <div className="area" inert={mobile}>
         <div className="top">
-          <button className="icon mobile" aria-label="Meniu" onClick={() => toggle(true)}>
+          <button
+            className="icon mobile"
+            aria-label="Meniu"
+            aria-controls="workspace-menu"
+            aria-expanded={mobile}
+            onClick={() => toggle(true)}
+          >
             <Menu />
           </button>
-          <button className="search" onClick={search}>
+          <button className="search" aria-label="Caută în companie" onClick={search}>
             <Search />
-            <span>Caută în companie…</span>
+            <span>Caută secțiuni și înregistrări…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <div className="spacer" />
+          <button className="guide-button" onClick={() => openGuide(c, page)}>
+            <CircleHelp /> Ghid
+          </button>
           <button
             className="icon bell"
             aria-label="Notificări"
@@ -349,7 +413,11 @@ export default function Workspace({
             <Bell />
             {!!alerts && <i />}
           </button>
-          <button className="profile" onClick={() => go('settings')}>
+          <button
+            className="profile"
+            aria-label={'Cont și setări · ' + me.email}
+            onClick={() => go('settings')}
+          >
             <span>{initial(username)}</span>
             <div>
               {username}
@@ -359,29 +427,71 @@ export default function Workspace({
           </button>
         </div>
         <main>
-          <div className="heading">
-            <div>
-              <h1>{pages[page]}</h1>
-              <span>
-                <CalendarDays />
-                {new Date().toLocaleDateString('ro-RO', {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-            </div>
-            {write && page === 'dashboard' && (
-              <button className="primary" onClick={quick}>
-                <Plus />
-                Adaugă
-                <ChevronDown size={15} />
+          {project ? (
+            <div className="project-title">
+              <button className="link" onClick={() => go('projects')}>
+                ← Toate șantierele
               </button>
-            )}
-          </div>
-          {content[page]}
+              <h1>{project.name}</h1>
+            </div>
+          ) : (
+            <div className="heading">
+              <div>
+                <h1>{pages[page]}</h1>
+                {page === 'dashboard' ? (
+                  <span>
+                    <CalendarDays />
+                    {new Date().toLocaleDateString('ro-RO', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                ) : (
+                  (!arg || page === 'schedule') && (
+                    <p className="page-description">{descriptions[page]}</p>
+                  )
+                )}
+              </div>
+              {write && page === 'dashboard' && (
+                <button className="primary" onClick={quick}>
+                  <Plus />
+                  Adaugă
+                  <ChevronDown size={15} />
+                </button>
+              )}
+            </div>
+          )}
+          {!write && (
+            <div className="reader-note">
+              Ai acces de citire. Un administrator al companiei îți poate modifica rolul.
+            </div>
+          )}
+          {needsSite ? <NeedsSite c={c} /> : content[page]}
         </main>
+        <div className="phone-nav" role="navigation" aria-label="Acces rapid">
+          {(
+            [
+              ['dashboard', 'Acasă', LayoutDashboard],
+              ['projects', 'Șantiere', Building2],
+              ['tasks', 'Sarcini', ListChecks],
+            ] as [Page, string, LucideIcon][]
+          ).map(([id, label, Icon]) => (
+            <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
+          <button
+            onClick={() => toggle(true)}
+            aria-controls="workspace-menu"
+            aria-expanded={mobile}
+          >
+            <Menu />
+            Mai multe
+          </button>
+        </div>
       </div>
       {popup && <Modal key={popup.title} popup={popup} close={() => open(null)} />}
     </div>

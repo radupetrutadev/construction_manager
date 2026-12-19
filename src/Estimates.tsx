@@ -5,6 +5,7 @@ import { day, text, Panel, Add, Tag, Table, type Context } from './ui'
 import { amounts, estimateCost, states, offerDay } from './commercial'
 import { OfferSheet, estimateAction } from './Offer'
 import { Sharing } from './Sharing'
+import { Workflow } from './Guide'
 import { friendly } from './store'
 
 const blank = () => ({ name: '', unit: '', quantity: '1', cost: '', price: '' })
@@ -250,7 +251,7 @@ function Details({ c, e }: { c: Context; e: Estimate }) {
       action: async (values) => {
         const id = await estimateAction(e, operation, values)
         await c.refresh()
-        if (operation === 'convert') c.go('projects', id)
+        if (operation === 'convert') c.go('projects', id + '/finance')
       },
     })
   }
@@ -262,6 +263,29 @@ function Details({ c, e }: { c: Context; e: Estimate }) {
       <button className="link" onClick={() => c.go('estimates')}>
         ← Toate devizele
       </button>
+      <Workflow
+        steps={[
+          'Ciornă',
+          'Ofertă emisă',
+          e.status === 'declined' ? 'Refuz' : 'Acceptare',
+          ...(e.status === 'declined' ? [] : ['Șantier']),
+        ]}
+        active={e.project_id ? 3 : e.status === 'draft' ? 0 : e.status === 'issued' ? 1 : 2}
+        finished={!!e.project_id}
+        hint={
+          e.project_id
+            ? 'Oferta a fost transformată în șantier. Urmărește acolo costurile și progresul.'
+            : e.status === 'declined'
+              ? 'Oferta a fost refuzată. O copie poate fi folosită pentru o nouă propunere.'
+              : expired
+                ? 'Oferta a expirat. Creează o copie pentru a propune o nouă perioadă de valabilitate.'
+                : e.status === 'accepted'
+                  ? 'Oferta este acceptată. La crearea șantierului, costul devine buget, iar prețul fără TVA devine valoarea contractului.'
+                  : e.status === 'draft'
+                    ? 'Verifică oferta înainte de emitere. După emitere nu mai poți schimba prețurile.'
+                    : 'Trimite PDF-ul sau acordă acces în portal. Înregistrează manual doar un răspuns primit în afara portalului.'
+        }
+      />
       <div className="actions">
         <button className="secondary" onClick={() => window.print()}>
           <Printer />

@@ -114,7 +114,7 @@ export function BudgetOverview({ c, site }: { c: Context; site: string }) {
       <Table
         cols={cols}
         rows={list.map(({ p, b }) => [
-          <button className="plain" onClick={() => c.go('projects', p.id)}>
+          <button className="plain" onClick={() => c.go('projects', p.id + '/finance')}>
             {p.name}
           </button>,
           cash(b.limit),

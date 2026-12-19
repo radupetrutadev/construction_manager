@@ -129,7 +129,7 @@ export function ProfitOverview({ c, site }: { c: Context; site: string }) {
       <Table
         cols={['Șantier', 'Venit contractual', 'Cost final', 'Profit', 'Marjă']}
         rows={rows.map(({ p, f }) => [
-          <button className="link" onClick={() => c.go('projects', p.id)}>
+          <button className="link" onClick={() => c.go('projects', p.id + '/finance')}>
             {p.name}
           </button>,
           f

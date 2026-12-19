@@ -4,6 +4,7 @@ import { date, shortDate, statuses, type Member, type SiteTask, type TaskEvent }
 import { byDeadline, taskKind, taskPriority, taskStatus, taskTone } from './planning'
 import { download, friendly, taskHistory } from './store'
 import { Add, Export, More, Panel, Table, Tag, info, type Context } from './ui'
+import { Workflow } from './Guide'
 
 function TaskFields({ c, site, task }: { c: Context; site: string; task?: SiteTask }) {
   const [project, select] = useState(site)
@@ -274,6 +275,21 @@ function TaskDetails({ c, task, team }: { c: Context; task: SiteTask; team: Memb
         Lista de sarcini
       </button>
       <Panel title={task.name} action={<Tag tone={taskTone[status]}>{taskStatus[status]}</Tag>}>
+        <Workflow
+          steps={['De făcut', 'În lucru', 'Verificare', 'Închidere']}
+          active={['open', 'working', 'review', 'closed'].indexOf(status)}
+          finished={status === 'closed'}
+          hint={
+            {
+              open: 'Verifică responsabilul, termenul și materialele înainte de începerea lucrării.',
+              working: 'La finalul lucrării adaugă o notă și trimite sarcina la verificare.',
+              review:
+                'Verifică rezultatul. Închide sarcina sau redeschide-o cu indicații pentru echipă.',
+              closed:
+                'Lucrarea a fost verificată. Istoricul păstrează modificările și notele echipei.',
+            }[status]
+          }
+        />
         {info([
           [
             'Șantier',
@@ -355,7 +371,11 @@ function TaskList({ c, list }: { c: Context; list: SiteTask[] }) {
   return (
     <Table
       cols={['Activitate', 'Responsabil', 'Termen', 'Stare', 'Materiale']}
-      empty="Nicio sarcină de afișat."
+      empty={
+        c.d.site_tasks.length
+          ? 'Nu există sarcini pentru selecția curentă.'
+          : 'Aici apar activitățile și remedierile, împreună cu responsabilul și termenul.'
+      }
       rows={list.map((t) => [
         <div className="task-title">
           <button className="plain" onClick={() => c.go('tasks', t.id)}>
@@ -472,6 +492,9 @@ export function TaskBoard({ c, team }: { c: Context; team: Member[] }) {
           title="Plan de lucru"
           action={
             <div className="actions">
+              <button className="link" onClick={() => c.go('schedule', site)}>
+                Vezi în calendar
+              </button>
               {rows.length > 0 && (
                 <>
                   <button className="secondary" onClick={() => window.print()}>

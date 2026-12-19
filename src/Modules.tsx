@@ -5,10 +5,12 @@ import { ProjectTasks } from './SiteTasks'
 import { Forecast, ProfitOverview } from './Forecast'
 import { Sharing } from './Sharing'
 import { taskKind, taskStatus } from './planning'
-import { Download, Search } from 'lucide-react'
+import { Download, Search, ListChecks, Wallet, FolderClosed, ArrowUpRight } from 'lucide-react'
+import { descriptions } from './Guide'
 import { date, fmt, ledger, money, shortDate, statuses, totals } from './model'
 import {
   Add,
+  pages,
   Export,
   Panel,
   Progress,
@@ -30,13 +32,22 @@ import { Sites, Summary } from './Dashboard'
 import type { Data } from './model'
 
 export function creator(d: Data, org: string, open: Open, save: Save) {
-  return (key: string, id?: string) => {
+  return function create(key: string, id?: string) {
     const project = select('project_id', 'Șantier', options(d.projects), id)
     const name = text('name', 'Denumire')
     if (!d.projects.length && !['projects', 'people', 'suppliers'].includes(key)) {
       open({
         title: 'Șantier necesar',
-        body: <p>Adaugă mai întâi un șantier din secțiunea Șantiere.</p>,
+        body: (
+          <>
+            <p>
+              Această înregistrare trebuie asociată unui șantier. Creează unul, apoi revino aici.
+            </p>
+            <button className="primary" onClick={() => create('projects')}>
+              Adaugă primul șantier
+            </button>
+          </>
+        ),
       })
       return
     }
@@ -201,62 +212,111 @@ export function Projects(c: Context) {
   const p = d.projects.find((p) => p.id === c.arg)
   if (!p) return <Sites c={c} />
   const { income } = totals(ledger(d).filter((r) => r.project_id === p.id))
+  const section = c.section === 'finance' || c.section === 'files' ? c.section : 'activity'
+  const sections = [
+    {
+      key: 'activity',
+      label: 'Activitate',
+      detail: 'Sarcini, materiale și rapoarte',
+      icon: ListChecks,
+    },
+    {
+      key: 'finance',
+      label: 'Buget și profit',
+      detail: 'Costuri și lucrări suplimentare',
+      icon: Wallet,
+    },
+    {
+      key: 'files',
+      label: c.admin ? 'Documente și client' : 'Documente',
+      detail: c.admin ? 'Fișiere și acces în portal' : 'Fotografii și fișiere',
+      icon: FolderClosed,
+    },
+  ]
   return (
     <>
-      <button className="link" onClick={() => go('projects')}>
-        ← Toate șantierele
-      </button>
-      <Panel
-        title={p.name}
-        action={
-          write && (
-            <button
-              className="secondary"
-              onClick={() =>
-                open({
-                  title: 'Actualizează progresul',
-                  fields: [num('progress', 'Progres (%)', p.progress, 0, 1, 100)],
-                  action: (v) => save('projects', { progress: +v.progress }, p.id),
-                })
-              }
-            >
-              Actualizează progresul
-            </button>
-          )
-        }
-      >
-        {info([
-          ['Locație', p.location],
-          ['Responsabil', p.lead],
-          ['Termen', shortDate(p.deadline)],
-          ['Progres', <Progress p={p} />],
-          ['Încasări', money(income)],
-        ])}
-      </Panel>
-      <ProjectBudget c={c} site={p.id} />
-      <Forecast c={c} project={p} />
-      {c.admin && <Sharing c={c} row={p} />}
-      <ProjectTasks c={c} site={p.id} />
-      <Panel
-        title="Aprovizionare"
-        action={write && <Add label="Cerere nouă" run={() => create('purchases', p.id)} />}
-      >
-        <Table
-          cols={['Material', 'Cantitate', 'Etapă']}
-          rows={d.purchases
-            .filter((r) => r.project_id === p.id)
-            .map((r) => [
-              <button className="link" onClick={() => go('purchases', r.id)}>
-                {r.name}
-              </button>,
-              fmt(r.quantity) + ' ' + r.unit,
-              statuses[r.status],
-            ])}
-        />
-      </Panel>
-      <Changes c={c} id={p.id} />
-      <Reports c={c} id={p.id} />
-      <Documents c={c} id={p.id} />
+      <div className="site-summary">
+        <Panel
+          title="Detalii șantier"
+          action={
+            write && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  open({
+                    title: 'Actualizează progresul',
+                    fields: [num('progress', 'Progres (%)', p.progress, 0, 1, 100)],
+                    action: (v) => save('projects', { progress: +v.progress }, p.id),
+                  })
+                }
+              >
+                Actualizează progresul
+              </button>
+            )
+          }
+        >
+          {info([
+            ['Locație', p.location],
+            ['Responsabil', p.lead],
+            ['Termen', shortDate(p.deadline)],
+            ['Progres', <Progress p={p} />],
+            ['Încasări', money(income)],
+          ])}
+        </Panel>
+      </div>
+      <div className="site-sections" role="group" aria-label="Secțiuni șantier">
+        {sections.map(({ key, label, detail, icon: Icon }) => (
+          <button
+            key={key}
+            aria-label={label}
+            aria-pressed={section === key}
+            onClick={() => go('projects', p.id + (key === 'activity' ? '' : '/' + key))}
+          >
+            <Icon />
+            <span>
+              {label}
+              <small>{detail}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      {section === 'finance' && (
+        <>
+          <ProjectBudget c={c} site={p.id} />
+          <Forecast c={c} project={p} />
+          <Changes c={c} id={p.id} />
+        </>
+      )}
+      {section === 'files' && (
+        <>
+          <Documents c={c} id={p.id} />
+          {c.admin && <Sharing c={c} row={p} />}
+        </>
+      )}
+      {section === 'activity' && (
+        <>
+          <ProjectTasks c={c} site={p.id} />
+          <Panel
+            title="Aprovizionare"
+            action={write && <Add label="Cerere nouă" run={() => create('purchases', p.id)} />}
+          >
+            <Table
+              cols={['Material', 'Cantitate', 'Etapă']}
+              empty="Aici vor apărea cererile de materiale și comenzile acestui șantier."
+              rows={d.purchases
+                .filter((r) => r.project_id === p.id)
+                .map((r) => [
+                  <button className="link" onClick={() => go('purchases', r.id)}>
+                    {r.name}
+                  </button>,
+                  fmt(r.quantity) + ' ' + r.unit,
+                  statuses[r.status],
+                ])}
+            />
+          </Panel>
+          <Reports c={c} id={p.id} />
+        </>
+      )}
     </>
   )
 }
@@ -275,7 +335,11 @@ export function Reports({ c, id }: { c: Context; id?: string }) {
         </div>
       }
     >
-      <Table cols={cols} rows={rows} />
+      <Table
+        cols={cols}
+        rows={rows}
+        empty="Primul raport va arăta când s-a lucrat, ce s-a făcut și câți oameni au participat."
+      />
     </Panel>
   )
 }
@@ -325,6 +389,7 @@ export function Finance(c: Context) {
         </div>
         <Table
           cols={cols}
+          empty="Adaugă o încasare sau o cheltuială. Facturile din Aprovizionare apar automat aici."
           rows={rows.map((r, i) => [
             shortDate(r.day),
             c.site(r.project_id),
@@ -353,6 +418,7 @@ export function People({ d, create, site, write }: Context) {
       >
         <Table
           cols={['Nume', 'Funcție', 'Ore totale']}
+          empty="Adaugă un angajat pentru a-i putea înregistra orele lucrate."
           rows={d.people.map((p) => [
             p.name,
             p.job,
@@ -369,7 +435,11 @@ export function People({ d, create, site, write }: Context) {
           </div>
         }
       >
-        <Table cols={cols} rows={rows} />
+        <Table
+          cols={cols}
+          rows={rows}
+          empty="Pontajul leagă un angajat de un șantier și de o zi de lucru."
+        />
       </Panel>
     </>
   )
@@ -382,6 +452,7 @@ export function Equipment({ d, create, site, write, open, save }: Context) {
     >
       <Table
         cols={['Cod', 'Utilaj', 'Șantier', 'Revizie', '']}
+        empty="Înregistrează primul utilaj cu data următoarei revizii pentru a primi alerte."
         rows={d.equipment.map((r) => [
           r.code,
           r.name,
@@ -418,6 +489,7 @@ export function Documents({ c, id }: { c: Context; id?: string }) {
     >
       <Table
         cols={['Fișier', 'Șantier', 'Încărcat', '']}
+        empty="Aici poți păstra planuri PDF și fotografii JPG sau PNG de cel mult 5 MB fiecare."
         rows={c.d.documents
           .filter((r) => !id || id === r.project_id)
           .map((r) => [
@@ -439,6 +511,17 @@ export function Documents({ c, id }: { c: Context; id?: string }) {
       />
     </Panel>
   )
+}
+const keywords: Partial<Record<Page, string>> = {
+  purchases: 'furnizori facturi e-factura XML comandă recepție plăți',
+  inventory: 'stocuri consum depozit',
+  projects: 'contract portal client lucrări suplimentare aprobare',
+  people: 'pontaj personal',
+  estimates: 'ofertă prețuri TVA',
+  schedule: 'gantt calendar echipă',
+  settings: 'membri roluri colegi permisiuni deconectare',
+  documents: 'fotografii poze imagini PDF',
+  finance: 'registru marjă profit prognoză buget',
 }
 export function Finder({ c }: { c: Context }) {
   const [q, set] = useState('')
@@ -471,6 +554,17 @@ export function Finder({ c }: { c: Context }) {
   for (const r of d.documents) items.push([r.name, site(r.project_id), 'documents'])
   const clean = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
   const matches = items.filter(([a, b]) => clean(a + ' ' + b).includes(clean(q.trim())))
+  const sections = (Object.keys(pages) as Page[]).filter((page) =>
+    clean([pages[page], descriptions[page], keywords[page] || ''].join(' ')).includes(
+      clean(q.trim()),
+    ),
+  )
+  const show = (page: Page, id?: string) => {
+    c.open(null)
+    c.go(page, id)
+  }
+  const results = matches.slice(0, 30)
+  const destinations = sections.slice(0, q.trim() ? 6 : 4)
   return (
     <div className="finder">
       <label>
@@ -481,9 +575,16 @@ export function Finder({ c }: { c: Context }) {
           value={q}
           placeholder="Caută în companie…"
           onChange={(e) => set(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              if (results[0]) show(results[0][2], results[0][3])
+              else if (destinations[0]) show(destinations[0])
+            }
+          }}
         />
       </label>
-      {matches.slice(0, 30).map(([a, b, page, id], i) => (
+      {results.length > 0 && <small>Înregistrări</small>}
+      {results.map(([a, b, page, id], i) => (
         <button
           key={i}
           onClick={() => {
@@ -495,7 +596,16 @@ export function Finder({ c }: { c: Context }) {
           <small>{b}</small>
         </button>
       ))}
-      {!matches.length && <p>Niciun rezultat.</p>}
+      {destinations.length > 0 && <small>Secțiuni</small>}
+      {destinations.map((page) => (
+        <button key={page} className="section-result" onClick={() => show(page)}>
+          {pages[page]} <ArrowUpRight />
+          <small>{descriptions[page]}</small>
+        </button>
+      ))}
+      {!matches.length && !sections.length && (
+        <p>Niciun rezultat. Încearcă un nume de șantier sau o activitate, cum ar fi „pontaj”.</p>
+      )}
     </div>
   )
 }

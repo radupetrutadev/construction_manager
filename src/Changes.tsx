@@ -95,6 +95,7 @@ export function Changes({ c, id }: { c: Context; id: string }) {
       }
     >
       <Table
+        empty="Înregistrează aici lucrările din afara contractului inițial. După aprobare, valoarea lor intră în prognoza de profit."
         cols={['Lucrare', 'Valoare', 'Stare', 'Aprobare', 'Factură', '']}
         rows={items.map((r) => [
           r.name,

@@ -12,6 +12,7 @@ import {
 } from './model'
 import { OrderImpact } from './Budget'
 import { InvoiceFields } from './InvoiceFields'
+import { Workflow } from './Guide'
 import { priceHistory } from './planning'
 import { Add, Panel, Table, Tag, info, num, select, text, options, cost, type Context } from './ui'
 const tones = {
@@ -50,6 +51,11 @@ export function Procurement(c: Context) {
         >
           <Table
             cols={['Material', 'Șantier', 'Cantitate', 'Necesar la', 'Etapă', '']}
+            empty={
+              filter
+                ? 'Nicio cerere în această etapă.'
+                : 'Creează o cerere pentru un material. După aprobare poți compara ofertele furnizorilor.'
+            }
             rows={d.purchases
               .filter((r) => !filter || r.status === filter)
               .map((r) => [
@@ -74,6 +80,7 @@ export function Procurement(c: Context) {
         >
           <Table
             cols={['Denumire', 'Contact', 'Oferte']}
+            empty="Adaugă furnizori pentru a putea compara prețurile la cererile aprobate."
             rows={d.suppliers.map((s) => [
               s.name,
               s.contact,
@@ -91,6 +98,23 @@ export function Procurement(c: Context) {
   const advance = (status: Status, patch: Partial<Purchase> = {}) =>
     save('purchases', { status, ...patch }, p.id)
   const stage = p.status
+  const stages: Status[] = ['requested', 'approved', 'ordered', 'delivered', 'invoiced', 'paid']
+  const next: Record<Status, string> = {
+    requested:
+      'Verifică materialul și cantitatea. Aprobarea permite adăugarea ofertelor de la furnizori.',
+    approved: quotes.length
+      ? 'Compară prețurile și efectul asupra bugetului. Selectează oferta pentru a înregistra comanda.'
+      : d.suppliers.length
+        ? 'Adaugă prețul unitar oferit de un furnizor. Poți compara mai multe oferte înainte de comandă.'
+        : 'Adaugă primul furnizor, apoi introdu prețul unitar oferit.',
+    ordered:
+      'După livrare, înregistrează cantitatea primită. Recepția este finală și actualizează stocul.',
+    delivered:
+      'Materialul este în stoc. Introdu factura sau importă XML e-Factura. Suma va apărea automat în Financiar.',
+    invoiced: 'Verifică factura și marchează plata după ce ai achitat furnizorul.',
+    paid: 'Achiziția este încheiată. Poți urmări consumul materialului în Gestiune.',
+    rejected: 'Cererea a fost respinsă. Dacă mai ai nevoie de material, creează o cerere nouă.',
+  }
   const reference = stage === 'approved' ? priceHistory(d.purchases, p) : null
   const benchmark = reference && lineBani(p.quantity, reference.unitPrice)
   const actions = () => {
@@ -233,8 +257,23 @@ export function Procurement(c: Context) {
         ← Toate cererile
       </button>
       <Panel title={p.name} action={<Tag tone={tones[stage]}>{statuses[stage]}</Tag>}>
+        <Workflow
+          steps={
+            stage === 'rejected'
+              ? ['Cerere', 'Respinsă']
+              : ['Cerere', 'Oferte', 'Comandă', 'Recepție', 'Factură', 'Plată']
+          }
+          active={stage === 'rejected' ? 1 : stages.indexOf(stage)}
+          hint={next[stage]}
+          finished={stage === 'paid'}
+        />
         {info([
-          ['Șantier', site(p.project_id)],
+          [
+            'Șantier',
+            <button className="link" onClick={() => go('projects', p.project_id)}>
+              {site(p.project_id)}
+            </button>,
+          ],
           ['Necesar la', shortDate(p.needed)],
           ['Cantitate solicitată', fmt(p.quantity) + ' ' + p.unit],
           [
@@ -404,9 +443,16 @@ function PriceDifference({ delta }: { delta: number }) {
     </small>
   )
 }
-export function Stock({ d, open, site, write, save }: Context) {
+export function Stock({ d, open, site, write, save, go }: Context) {
   return (
-    <Panel title="Stocuri pe șantier">
+    <Panel
+      title="Stocuri pe șantier"
+      action={
+        <button className="link" onClick={() => go('purchases')}>
+          Vezi comenzile
+        </button>
+      }
+    >
       <Table
         empty="Stocul se actualizează la recepția comenzilor."
         cols={['Material', 'Șantier', 'Recepționat', 'Consumat', 'Disponibil', '']}

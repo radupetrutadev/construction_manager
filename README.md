@@ -36,6 +36,13 @@ All VITE variables are public browser configuration. Keep secrets and service-ro
 6. Each teammate signs up and confirms their own email. They can wait at the company screen. The administrator opens **Setări → Membru**, enters the confirmed email and selects the role. The teammate refreshes the page. A user with multiple memberships can switch company in Settings.
 7. Test a read-only account, a separate company, revocation after refresh, and actual file upload/download against your hosted project before using real business records.
 
+## Find your way around
+
+- Choose **Companie** for the workspace or **Portal client** for shared offers and sites. Both use a confirmed user account. The choice changes the destination after sign-in. Permissions are still checked by Supabase.
+- On the empty dashboard, choose a new estimate or a site you already have under contract. **Ghid** opens illustrated topics with steps and links. On a working page it starts with the relevant topic.
+- Press **Ctrl+K** or **Cmd+K** to find records and sections by name or activity. Try “pontaj”, “calendar” or “facturi”. On a phone use the bottom bar for common pages and **Mai multe** to see all sections.
+- Each site has **Activitate** for tasks, materials and daily reports, **Buget și profit** for budgets, forecasts and extra work, and **Documente și client** for documents and portal access. Non-admins see **Documente**. The browser remembers the current section in the URL.
+
 ## From estimate to site
 
 1. Open **Devize → Deviz nou**. Enter a unique offer number, customer, job, location, validity, VAT percentage and up to 100 lines. Use unit prices and internal costs before VAT. Amounts are rounded to bani per line and VAT is calculated once on the subtotal. The offer expiry date uses the Europe/Bucharest calendar.

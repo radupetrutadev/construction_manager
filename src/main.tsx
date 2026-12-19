@@ -3,6 +3,9 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import '@fontsource-variable/inter'
 import './styles.css'
 import './commercial.css'
+import './experience.css'
+import { Blueprint } from './Blueprint'
+import { Building2, Users, FolderLock, ArrowRight } from 'lucide-react'
 import type { Data, Org, Member } from './model'
 import { client, configured, read, members, organizations, friendly } from './store'
 import { Logo } from './ui'
@@ -10,23 +13,80 @@ import { Logo } from './ui'
 const Workspace = lazy(() => import('./Workspace'))
 const Portal = lazy(() => import('./Portal'))
 
-function Gate({ children }: { children: ReactNode }) {
+function Gate({
+  children,
+  entry = false,
+  portal = false,
+}: {
+  children: ReactNode
+  entry?: boolean
+  portal?: boolean
+}) {
   return (
-    <div className="gate">
+    <div className={entry ? 'gate entry' : 'gate'}>
+      {entry && (
+        <div className="entry-intro">
+          <Logo />
+          <div>
+            <h2>{portal ? 'Urmărește lucrarea ta.' : 'De la prima ofertă la ultima recepție.'}</h2>
+            <p>
+              {portal
+                ? 'Consultă oferta, răspunde constructorului și vezi fotografiile și progresul lucrării.'
+                : 'Planifică lucrările, coordonează echipele și urmărește costurile fiecărui șantier.'}
+            </p>
+          </div>
+          <Blueprint />
+        </div>
+      )}
       <section>
-        <Logo />
+        {!entry && <Logo />}
         {children}
       </section>
     </div>
   )
 }
 function Login() {
+  const [portal, setPortal] = useState(location.hash === '#portal')
+  useEffect(() => {
+    const change = () => setPortal(location.hash === '#portal')
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
   const [signup, set] = useState(false),
     [busy, wait] = useState(false),
     [msg, say] = useState('')
   return (
-    <Gate>
-      <h1>{signup ? 'Creează un cont' : 'Autentificare'}</h1>
+    <Gate entry portal={portal}>
+      <div className="entry-switch" role="group" aria-label="Tip de acces">
+        <button
+          aria-pressed={!portal}
+          onClick={() => {
+            location.hash = 'dashboard'
+            say('')
+          }}
+        >
+          <Building2 /> Companie
+        </button>
+        <button
+          aria-pressed={portal}
+          onClick={() => {
+            location.hash = 'portal'
+            say('')
+          }}
+        >
+          <FolderLock /> Portal client
+        </button>
+      </div>
+      <div>
+        <h1>{signup ? 'Creează un cont' : 'Autentificare'}</h1>
+        <p>
+          {portal
+            ? 'Folosește adresa pe care ai comunicat-o constructorului.'
+            : signup
+              ? 'Confirmă e-mailul, apoi creează o companie sau cere acces echipei.'
+              : 'Intră în spațiul de lucru al companiei tale.'}
+        </p>
+      </div>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -63,10 +123,11 @@ function Login() {
             required
             minLength={8}
           />
+          {signup && <small>Cel puțin 8 caractere</small>}
         </label>
         {msg && <p role="status">{msg}</p>}
         <button className="primary" disabled={busy}>
-          {signup ? 'Creează cont' : 'Intră în cont'}
+          {busy ? 'Se verifică…' : signup ? 'Creează cont' : 'Intră în cont'}
         </button>
         <button
           type="button"
@@ -143,16 +204,7 @@ function Company({ user }: { user: string }) {
     return (
       <Gate>
         <h1>Compania ta</h1>
-        <a className="secondary" href="#portal">
-          Sunt client · Oferte și șantiere
-        </a>
-        <p>
-          Pentru acces la o companie existentă, trimite administratorului adresa contului tău
-          confirmat și reîncarcă pagina după ce te adaugă.
-        </p>
-        <button className="secondary" onClick={() => location.reload()}>
-          Verifică accesul
-        </button>
+        <p>Creează un spațiu de lucru doar dacă administrezi o companie nouă.</p>
         <form
           onSubmit={async (e) => {
             e.preventDefault()
@@ -164,14 +216,40 @@ function Company({ user }: { user: string }) {
         >
           <label>
             Companie nouă
-            <input name="name" required maxLength={120} />
+            <input
+              name="name"
+              required
+              maxLength={120}
+              placeholder="Denumirea companiei"
+              pattern=".*\S.*"
+            />
           </label>
           {error && <p role="alert">{error}</p>}
           <button className="primary">Creează companie</button>
-          <button type="button" className="link" onClick={logout}>
-            Ieși din cont
-          </button>
         </form>
+        <div className="join-company">
+          <Users />
+          <div>
+            <b>Lucrezi deja într-o echipă?</b>
+            <p>
+              Trimite administratorului e-mailul confirmat. După ce te adaugă, verifică accesul.
+            </p>
+            <button className="link" onClick={() => location.reload()}>
+              Verifică accesul
+            </button>
+          </div>
+        </div>
+        <a className="join-company" href="#portal">
+          <FolderLock />
+          <div>
+            <b>Sunt client</b>
+            <p>Vezi ofertele și șantierele partajate.</p>
+          </div>
+          <ArrowRight />
+        </a>
+        <button type="button" className="link" onClick={logout}>
+          Ieși din cont
+        </button>
       </Gate>
     )
   const current = orgs.find((o) => o.id === chosen) || orgs[0]

@@ -11,7 +11,12 @@ import {
   ArrowUpRight,
   CheckCheck,
   ListChecks,
+  FileText,
+  ShoppingCart,
 } from 'lucide-react'
+import { Welcome } from './Guide'
+import { editTask } from './SiteTasks'
+import { offerDay } from './commercial'
 import { byDeadline } from './planning'
 import {
   date,
@@ -61,7 +66,7 @@ export function tasks(c: Context) {
       sub: item.name + ' · ' + money(item.amount),
       icon: FileWarning,
       tone: 'orange',
-      run: () => go('projects', item.project_id),
+      run: () => go('projects', item.project_id + '/finance'),
     })
   for (const p of d.projects) {
     const b = c.budgets.get(p.id)!
@@ -71,7 +76,7 @@ export function tasks(c: Context) {
         sub: p.name + ' · inclusiv comenzi nefacturate',
         icon: Wallet,
         tone: 'red',
-        run: () => go('projects', p.id),
+        run: () => go('projects', p.id + '/finance'),
       })
   }
   const work = d.site_tasks
@@ -99,6 +104,16 @@ export function tasks(c: Context) {
       tone: t.status === 'review' ? 'purple' : t.deadline < date() ? 'red' : 'orange',
       run: () => go('tasks', t.id),
     }))
+  for (const e of d.estimates) {
+    if (e.status === 'accepted' && !e.project_id)
+      todo.push({
+        title: 'Ofertă acceptată · șantier de creat',
+        sub: e.code + ' · ' + e.customer,
+        icon: FileText,
+        tone: 'green',
+        run: () => go('estimates', e.id),
+      })
+  }
   return [...work, ...todo]
 }
 export function Tasks({ c, all = false }: { c: Context; all?: boolean }) {
@@ -136,15 +151,6 @@ export function Tasks({ c, all = false }: { c: Context; all?: boolean }) {
 function Chart({ rows }: { rows: ReturnType<typeof ledger> }) {
   const [months, set] = useState(6)
   const [hover, setHover] = useState<number>()
-  if (!rows.length)
-    return (
-      <Panel title="Evoluție financiară">
-        <div className="empty">
-          <Wallet />
-          Graficul va apărea după prima încasare sau cheltuială.
-        </div>
-      </Panel>
-    )
   const data = series(rows, months)
   const max = Math.max(1, ...data.flatMap((r) => [r.income, r.expense]))
   const scale = Math.pow(10, Math.floor(Math.log10(max / 4)))
@@ -389,32 +395,100 @@ export function Sites({ c, compact = false }: { c: Context; compact?: boolean })
             </button>,
           ]
         })}
-        empty="Niciun șantier de afișat."
+        empty={
+          compact
+            ? 'Toate șantierele sunt finalizate.'
+            : 'Nu există șantiere. Poți porni de la un deviz acceptat sau poți adăuga un șantier direct.'
+        }
       />
     </Panel>
   )
 }
-export function Dashboard(c: Context) {
-  const n = tasks(c).length
-  return (
-    <>
-      {!c.d.projects.length && c.write && (
-        <Panel title="Primii pași">
-          <div className="pad">
-            <button className="primary" onClick={() => c.create('projects')}>
-              Adaugă primul șantier
+function Activity({ c }: { c: Context }) {
+  const { d, go } = c
+  const first = d.projects[0]
+  if (
+    c.write &&
+    d.projects.length === 1 &&
+    first.progress === 0 &&
+    !d.site_tasks.length &&
+    !d.purchases.length &&
+    !d.reports.length
+  ) {
+    return (
+      <Panel title="Următorii pași">
+        <div className="first-activity">
+          <p>
+            Șantierul <b>{first.name}</b> este pregătit. Alege ce vrei să organizezi mai întâi.
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={() => editTask(c, first.id)}>
+              <ListChecks />
+              Adaugă o sarcină
+            </button>
+            <button className="secondary" onClick={() => c.create('purchases', first.id)}>
+              <ShoppingCart />
+              Cere materiale
             </button>
           </div>
-        </Panel>
-      )}
+          <button className="link" onClick={() => go('projects', first.id)}>
+            Vezi șantierul <ChevronRight />
+          </button>
+        </div>
+      </Panel>
+    )
+  }
+  const today = offerDay()
+  const items = [
+    {
+      label: 'Oferte în așteptare',
+      count: d.estimates.filter((e) => e.status === 'issued' && e.valid_until >= today).length,
+      icon: FileText,
+      run: () => go('estimates'),
+    },
+    {
+      label: 'Sarcini deschise',
+      count: d.site_tasks.filter((t) => t.status !== 'closed').length,
+      icon: ListChecks,
+      run: () => go('tasks'),
+    },
+    {
+      label: 'Achiziții în curs',
+      count: d.purchases.filter((p) => !['paid', 'rejected'].includes(p.status)).length,
+      icon: ShoppingCart,
+      run: () => go('purchases'),
+    },
+  ]
+  return (
+    <Panel title="Activitate în curs">
+      <div className="activity-list">
+        {items.map(({ label, count, icon: Icon, run }) => (
+          <button key={label} onClick={run}>
+            <Icon />
+            {label}
+            <b>{count}</b>
+            <ChevronRight />
+          </button>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+export function Dashboard(c: Context) {
+  if (!c.d.projects.length) return <Welcome c={c} />
+  const n = tasks(c).length
+  const rows = ledger(c.d)
+  return (
+    <>
       <Summary c={c} />
       <div className="overview">
-        <Chart rows={ledger(c.d)} />
+        {rows.length ? <Chart rows={rows} /> : <Activity c={c} />}
         <Panel
           title="Necesită atenție"
           action={
             <button
               className="counter"
+              aria-label={'Vezi toate notificările · ' + n}
               onClick={() => c.open({ title: 'Notificări', body: <Tasks c={c} all /> })}
             >
               {n}

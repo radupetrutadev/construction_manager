@@ -64,6 +64,7 @@ export type Context = {
   write: boolean
   go: (page: Page, arg?: string) => void
   arg: string
+  section: string
   create: (k: string, project?: string) => void
   site: (id: string) => string
   org: string
